@@ -23,6 +23,13 @@ thành `backend/.env` và điền `MONGODB_URI` để kết nối MongoDB.
 - `GET /readyz` trả 200 khi đã kết nối MongoDB và 503 khi chưa kết nối.
 - Các API nghiệp vụ sẽ dùng tiền tố `/api/v1`.
 
+## Khởi tạo danh mục RBAC
+
+Sau khi đặt `MONGODB_URI`, chạy `npm run seed --prefix backend` từ thư mục gốc.
+Lệnh thêm 10 mã quyền và bốn vai trò hệ thống `super-admin`, `user-manager`,
+`auditor`, `member`. Có thể chạy lại để bổ sung mục còn thiếu. Dữ liệu seed
+ở mốc này gồm danh mục quyền và vai trò.
+
 ## Các mốc phát triển
 
 1. Khởi tạo kho mã và thống nhất môi trường Node.js 24.
