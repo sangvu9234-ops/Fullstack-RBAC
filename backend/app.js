@@ -1,7 +1,9 @@
 import cors from 'cors';
 import express from 'express';
+import { authenticate } from './middleware/auth.js';
 import { createAuthRouter } from './routes/auth.js';
 import { sendError } from './utils/http.js';
+import { userView } from './utils/userView.js';
 
 export function createApp({ corsOrigins, isDatabaseReady, jwtSecret, accessTokenTtl }) {
   const app = express();
@@ -17,6 +19,12 @@ export function createApp({ corsOrigins, isDatabaseReady, jwtSecret, accessToken
     origin: (origin, callback) => callback(null, Boolean(origin && corsOrigins.has(origin))),
   }), express.json({ limit: '100kb' }));
   app.use('/api/v1/auth', createAuthRouter({ jwtSecret, accessTokenTtl, isDatabaseReady }));
+  app.get('/api/v1/me', authenticate({ jwtSecret, isDatabaseReady }), (request, response) => {
+    return response.json({
+      ...userView(request.user),
+      permissions: [...request.permissions].sort(),
+    });
+  });
 
   app.use((_request, response) => sendError(response, 404, 'ENDPOINT_NOT_FOUND', 'Endpoint không tồn tại.'));
   app.use((error, _request, response, next) => {

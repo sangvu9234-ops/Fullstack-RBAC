@@ -44,6 +44,14 @@ mặc định chỉ gồm danh mục quyền và vai trò.
 4. Gửi `POST /api/v1/auth/tokens` với JSON gồm `grantType` bằng `password`, `email`
    và `password`. Phản hồi thành công có `tokenType`, `accessToken` và `expiresIn`.
 
+## Xem hồ sơ đăng nhập
+
+Gọi `GET /api/v1/me` với header `Authorization: Bearer <accessToken>`.
+API trả thông tin tài khoản, danh sách vai trò và mảng mã quyền hiệu lực
+đã sắp xếp. Backend đọc trạng thái tài khoản và quyền từ MongoDB mỗi lần gọi.
+Quyền thay đổi có hiệu lực ở lần gọi kế tiếp. Tài khoản bị khóa hoặc xóa
+không dùng được token đã cấp trước đó.
+
 ## Các mốc phát triển
 
 1. Khởi tạo kho mã và thống nhất môi trường Node.js 24.
