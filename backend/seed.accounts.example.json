@@ -1,0 +1,6 @@
+[
+  { "email": "student@example.invalid", "fullName": "Sinh viên thực hiện", "password": "", "roles": ["super-admin"] },
+  { "email": "manager@example.invalid", "fullName": "Quản lý mẫu", "password": "", "roles": ["user-manager"] },
+  { "email": "auditor@example.invalid", "fullName": "Kiểm tra viên mẫu", "password": "", "roles": ["auditor"] },
+  { "email": "member@example.invalid", "fullName": "Thành viên mẫu", "password": "", "roles": ["member", "project-reader"] }
+]

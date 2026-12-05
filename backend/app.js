@@ -1,7 +1,9 @@
 import cors from 'cors';
 import express from 'express';
+import { createAuthRouter } from './routes/auth.js';
+import { sendError } from './utils/http.js';
 
-export function createApp({ corsOrigins, isDatabaseReady }) {
+export function createApp({ corsOrigins, isDatabaseReady, jwtSecret, accessTokenTtl }) {
   const app = express();
   app.disable('x-powered-by');
 
@@ -14,6 +16,7 @@ export function createApp({ corsOrigins, isDatabaseReady }) {
   app.use('/api/v1', cors({
     origin: (origin, callback) => callback(null, Boolean(origin && corsOrigins.has(origin))),
   }), express.json({ limit: '100kb' }));
+  app.use('/api/v1/auth', createAuthRouter({ jwtSecret, accessTokenTtl, isDatabaseReady }));
 
   app.use((_request, response) => sendError(response, 404, 'ENDPOINT_NOT_FOUND', 'Endpoint không tồn tại.'));
   app.use((error, _request, response, next) => {
@@ -34,8 +37,4 @@ export function createApp({ corsOrigins, isDatabaseReady }) {
   });
 
   return app;
-}
-
-function sendError(response, status, code, message) {
-  return response.status(status).json({ error: { code, message } });
 }

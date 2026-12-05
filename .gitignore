@@ -5,3 +5,4 @@ node_modules/
 dist/
 coverage/
 *.log
+backend/seed.accounts.local.json

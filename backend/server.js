@@ -4,13 +4,14 @@ import { createApp } from './app.js';
 import { readConfig } from './config.js';
 
 try {
-  const { port, mongoUri, corsOrigins } = readConfig();
+  const config = readConfig();
+  const { port, mongoUri } = config;
   if (mongoUri) {
     await mongoose.connect(mongoUri, { serverSelectionTimeoutMS: 5000 });
   }
 
   const app = createApp({
-    corsOrigins,
+    ...config,
     isDatabaseReady: () => mongoose.connection.readyState === 1,
   });
   const server = app.listen(port);

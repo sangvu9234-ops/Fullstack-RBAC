@@ -28,7 +28,21 @@ thành `backend/.env` và điền `MONGODB_URI` để kết nối MongoDB.
 Sau khi đặt `MONGODB_URI`, chạy `npm run seed --prefix backend` từ thư mục gốc.
 Lệnh thêm 10 mã quyền và bốn vai trò hệ thống `super-admin`, `user-manager`,
 `auditor`, `member`. Có thể chạy lại để bổ sung mục còn thiếu. Dữ liệu seed
-ở mốc này gồm danh mục quyền và vai trò.
+mặc định chỉ gồm danh mục quyền và vai trò.
+
+## Tạo tài khoản và đăng nhập
+
+1. Sao chép `backend/seed.accounts.example.json` thành `backend/seed.accounts.local.json`.
+   Điền thông tin theo đề và đặt mật khẩu riêng cho từng tài khoản. Mật khẩu
+   phải có ít nhất 8 ký tự, gồm chữ hoa, chữ số và ký tự đặc biệt, tối đa 72 byte.
+2. Chạy `npm run seed --prefix backend -- seed.accounts.local.json`. Lệnh này
+   thêm vai trò tùy chỉnh `project-reader` và các tài khoản theo tệp dữ liệu.
+   Chạy lại lệnh sẽ giữ nguyên tài khoản đã có.
+3. Đặt `JWT_SECRET` trong `backend/.env` bằng một chuỗi ngẫu nhiên, chẳng hạn giá trị
+   do lệnh sau sinh ra: `node -p "require('node:crypto').randomBytes(32).toString('hex')"`.
+   Sau đó khởi động backend.
+4. Gửi `POST /api/v1/auth/tokens` với JSON gồm `grantType` bằng `password`, `email`
+   và `password`. Phản hồi thành công có `tokenType`, `accessToken` và `expiresIn`.
 
 ## Các mốc phát triển
 
