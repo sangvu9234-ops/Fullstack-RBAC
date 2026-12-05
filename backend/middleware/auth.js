@@ -47,3 +47,12 @@ export function authenticate({ jwtSecret, isDatabaseReady }) {
 function serviceUnavailable(response) {
   return sendError(response, 503, 'SERVICE_UNAVAILABLE', 'Dịch vụ xác thực chưa sẵn sàng.');
 }
+
+export function requirePermission(permission) {
+  return (request, response, next) => {
+    if (!request.permissions?.has(permission)) {
+      return sendError(response, 403, 'FORBIDDEN', 'Bạn không có quyền thực hiện thao tác này.');
+    }
+    next();
+  };
+}

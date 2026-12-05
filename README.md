@@ -52,6 +52,16 @@ API trả thông tin tài khoản, danh sách vai trò và mảng mã quyền hi
 Quyền thay đổi có hiệu lực ở lần gọi kế tiếp. Tài khoản bị khóa hoặc xóa
 không dùng được token đã cấp trước đó.
 
+## Tra cứu người dùng
+
+Hai API sau yêu cầu Bearer token và quyền `users:read`.
+
+- `GET /api/v1/users` nhận `q`, `status`, `roleId`, `sort`, `page` và `limit`.
+  Mặc định trả 10 bản ghi đầu tiên, sắp xếp mới nhất trước. Phản hồi gồm
+  `data` và `meta` với tổng số bản ghi, số trang và kích thước trang.
+- `GET /api/v1/users/:userId` trả chi tiết người dùng hoặc lỗi `USER_NOT_FOUND`
+  khi ID sai định dạng, bản ghi không tồn tại hoặc đã bị xóa mềm.
+
 ## Các mốc phát triển
 
 1. Khởi tạo kho mã và thống nhất môi trường Node.js 24.
