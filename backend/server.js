@@ -2,12 +2,14 @@ import { once } from 'node:events';
 import mongoose from 'mongoose';
 import { createApp } from './app.js';
 import { readConfig } from './config.js';
+import { User } from './models/User.js';
 
 try {
   const config = readConfig();
   const { port, mongoUri } = config;
   if (mongoUri) {
     await mongoose.connect(mongoUri, { serverSelectionTimeoutMS: 5000 });
+    await User.init();
   }
 
   const app = createApp({

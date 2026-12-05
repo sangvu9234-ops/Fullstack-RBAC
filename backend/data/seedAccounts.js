@@ -1,8 +1,7 @@
 import { readFile } from 'node:fs/promises';
 import bcrypt from 'bcryptjs';
 import { User } from '../models/User.js';
-
-const strongPassword = /^(?=.*[A-Z])(?=.*\d)(?=.*[^A-Za-z0-9]).{8,}$/;
+import { isStrongPassword } from '../utils/password.js';
 
 export class SeedInputError extends Error {}
 
@@ -22,7 +21,7 @@ export async function prepareAccounts(path, availableRoles) {
   for (const [index, record] of records.entries()) {
     const number = index + 1;
     const { email, fullName, phone, password, roles = ['member'] } = record ?? {};
-    if (typeof password !== 'string' || !strongPassword.test(password) || Buffer.byteLength(password) > 72) {
+    if (!isStrongPassword(password)) {
       throw new SeedInputError(`Mật khẩu tài khoản #${number} không đạt yêu cầu hoặc dài quá 72 byte.`);
     }
     if (!Array.isArray(roles) || roles.length === 0 || roles.some((role) => !availableRoles.has(role))) {

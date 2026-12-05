@@ -62,6 +62,14 @@ Hai API sau yêu cầu Bearer token và quyền `users:read`.
 - `GET /api/v1/users/:userId` trả chi tiết người dùng hoặc lỗi `USER_NOT_FOUND`
   khi ID sai định dạng, bản ghi không tồn tại hoặc đã bị xóa mềm.
 
+## Tạo người dùng
+
+`POST /api/v1/users` yêu cầu quyền `users:create`. Body nhận `email`,
+`fullName`, `password` và hai trường tùy chọn `phone`, `roleIds`.
+Khi không chọn vai trò, tài khoản nhận vai trò `member`. Nếu chọn vai trò,
+người tạo cần quyền `roles:assign` và phải có đủ quyền của vai trò được chọn.
+Tạo thành công trả mã `201` và header `Location` trỏ tới API chi tiết.
+
 ## Các mốc phát triển
 
 1. Khởi tạo kho mã và thống nhất môi trường Node.js 24.
