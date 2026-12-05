@@ -1,0 +1,41 @@
+import cors from 'cors';
+import express from 'express';
+
+export function createApp({ corsOrigins, isDatabaseReady }) {
+  const app = express();
+  app.disable('x-powered-by');
+
+  app.get('/healthz', (_request, response) => response.json({ status: 'ok' }));
+  app.get('/readyz', (_request, response) => {
+    const ready = isDatabaseReady();
+    return response.status(ready ? 200 : 503).json({ status: ready ? 'ready' : 'unavailable' });
+  });
+
+  app.use('/api/v1', cors({
+    origin: (origin, callback) => callback(null, Boolean(origin && corsOrigins.has(origin))),
+  }), express.json({ limit: '100kb' }));
+
+  app.use((_request, response) => sendError(response, 404, 'ENDPOINT_NOT_FOUND', 'Endpoint không tồn tại.'));
+  app.use((error, _request, response, next) => {
+    if (response.headersSent) return next(error);
+
+    if (error.type === 'entity.parse.failed') {
+      return sendError(response, 400, 'MALFORMED_JSON', 'Body không phải JSON hợp lệ.');
+    }
+    if (error.type === 'entity.too.large') {
+      return sendError(response, 413, 'PAYLOAD_TOO_LARGE', 'Body vượt giới hạn kích thước.');
+    }
+    if (error.status === 415) {
+      return sendError(response, 415, 'UNSUPPORTED_MEDIA_TYPE', 'Định dạng request không được hỗ trợ.');
+    }
+
+    console.error('Lỗi xử lý request:', error.name);
+    return sendError(response, 500, 'INTERNAL_ERROR', 'Máy chủ gặp lỗi.');
+  });
+
+  return app;
+}
+
+function sendError(response, status, code, message) {
+  return response.status(status).json({ error: { code, message } });
+}
