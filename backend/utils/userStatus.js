@@ -47,7 +47,7 @@ async function mutateVisibleUser(userId, apply, adminRoleId) {
       // Khóa, xóa mềm và gỡ super-admin cùng ghi vào bản ghi vai trò
       // trước khi kiểm tra người quản trị đang hoạt động còn lại.
       const guard = await Role.updateOne(
-        { _id: adminRoleId }, { $inc: { membershipRevision: 1 } }, { session },
+        { _id: adminRoleId }, { $inc: { membershipRevision: 1 } }, { session, timestamps: false },
       );
       if (guard.matchedCount === 0) return { protectionUnavailable: true };
 

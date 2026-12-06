@@ -2,6 +2,7 @@ import { once } from 'node:events';
 import mongoose from 'mongoose';
 import { createApp } from './app.js';
 import { readConfig } from './config.js';
+import { Role } from './models/Role.js';
 import { User } from './models/User.js';
 
 try {
@@ -9,7 +10,7 @@ try {
   const { port, mongoUri } = config;
   if (mongoUri) {
     await mongoose.connect(mongoUri, { serverSelectionTimeoutMS: 5000 });
-    await User.init();
+    await Promise.all([User.init(), Role.init()]);
   }
 
   const app = createApp({

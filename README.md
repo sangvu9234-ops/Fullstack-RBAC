@@ -91,6 +91,16 @@ Tạo thành công trả mã `201` và header `Location` trỏ tới API chi ti�
   không có. Khi gỡ `super-admin` khỏi người dùng đang hoạt động, hệ thống
   dùng cùng cơ chế giao dịch với thao tác khóa và xóa mềm.
 
+## Quản lý thông tin vai trò và đọc danh mục quyền
+
+- `GET /api/v1/roles` hỗ trợ tìm kiếm theo tên hoặc mã, phân trang và sắp xếp. API
+  danh sách và `GET /api/v1/roles/:roleId` trả số tài khoản chưa xóa đang giữ vai trò.
+- `POST /api/v1/roles` tạo vai trò với mã duy nhất và bộ quyền thuộc danh mục.
+  Người gọi chỉ có thể cấp quyền mình đang có. `PATCH /api/v1/roles/:roleId`
+  chỉ sửa tên và mô tả.
+- `GET /api/v1/roles/:roleId/permissions` liệt kê quyền của vai trò.
+  `GET /api/v1/permissions?resource=users` lọc danh mục quyền theo tài nguyên.
+
 ## Các mốc phát triển
 
 1. Khởi tạo kho mã và thống nhất môi trường Node.js 24.

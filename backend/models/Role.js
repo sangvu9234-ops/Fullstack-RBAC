@@ -10,6 +10,6 @@ const schema = new mongoose.Schema({
   isSystem: { type: Boolean, default: false, immutable: true },
   membershipRevision: { type: Number, select: false },
   permissions: [{ type: String, enum: permissionCodes, required: true }],
-});
+}, { timestamps: true });
 
 export const Role = mongoose.model('Role', schema);

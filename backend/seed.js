@@ -17,6 +17,7 @@ async function insertMissing(Model, records) {
   for (const record of records) {
     await Model.updateOne({ code: record.code }, { $setOnInsert: record }, {
       upsert: true,
+      timestamps: false,
       runValidators: true,
     });
   }
@@ -54,7 +55,8 @@ try {
   await Promise.all([Permission.init(), Role.init(), User.init()]);
 
   await insertMissing(Permission, permissions);
-  await insertMissing(Role, roles);
+  const now = new Date();
+  await insertMissing(Role, roles.map((role) => ({ ...role, createdAt: now, updatedAt: now })));
   if (accountsPath) await insertAccounts(accounts, roleCodes);
   console.log(`Đã xử lý ${permissions.length} quyền, ${roles.length} vai trò và ${accounts.length} tài khoản.`);
 } catch (error) {
