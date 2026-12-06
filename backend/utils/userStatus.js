@@ -17,7 +17,7 @@ export async function updateVisibleUser(userId, changes) {
   return mutateVisibleUser(userId, apply, adminRole?._id);
 }
 
-export async function updateVisibleUserRole(userId, role, remove) {
+export async function updateVisibleUserRole(userId, role, remove, membershipSession) {
   const apply = async (filter, session) => {
     const roles = remove ? role._id : { $ne: role._id };
     const change = remove ? { $pull: { roles: role._id } } : { $addToSet: { roles: role._id } };
@@ -27,6 +27,10 @@ export async function updateVisibleUserRole(userId, role, remove) {
     // Thao tác lặp lại thành công nếu tài khoản còn tồn tại.
     return Boolean(await User.exists(filter).session(session ?? null));
   };
+
+  if (membershipSession) {
+    return { user: await apply({ _id: userId, status: { $ne: 'deleted' } }, membershipSession) };
+  }
 
   const protectedRole = remove && role.code === 'super-admin' ? role._id : undefined;
   return mutateVisibleUser(userId, apply, protectedRole);

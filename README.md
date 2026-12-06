@@ -101,6 +101,16 @@ Tạo thành công trả mã `201` và header `Location` trỏ tới API chi ti�
 - `GET /api/v1/roles/:roleId/permissions` liệt kê quyền của vai trò.
   `GET /api/v1/permissions?resource=users` lọc danh mục quyền theo tài nguyên.
 
+## Thay bộ quyền và xóa vai trò
+
+- `PUT /api/v1/roles/:roleId/permissions` thay toàn bộ bộ quyền của vai trò tùy chỉnh.
+  Người gọi cần `roles:update` và phải có mọi quyền được thêm hoặc bớt.
+- `DELETE /api/v1/roles/:roleId` cần `roles:delete` và chỉ xóa vai trò tùy chỉnh
+  không còn được gán cho tài khoản đang hoạt động hoặc đang bị khóa.
+- Dùng MongoDB Atlas hoặc replica set để xóa, gán và gỡ vai trò tùy chỉnh, kể cả
+  khi tạo người dùng hoặc chạy seed tài khoản mẫu có `project-reader`.
+  Các thao tác này dùng giao dịch để tránh xóa vai trò trong lúc có người gán nó.
+
 ## Các mốc phát triển
 
 1. Khởi tạo kho mã và thống nhất môi trường Node.js 24.

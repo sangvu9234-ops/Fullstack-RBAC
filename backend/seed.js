@@ -5,6 +5,7 @@ import { prepareAccounts, SeedInputError } from './data/seedAccounts.js';
 import { Permission } from './models/Permission.js';
 import { Role } from './models/Role.js';
 import { User } from './models/User.js';
+import { RoleTransactionUnavailable, withRoleMembership } from './utils/roleMembership.js';
 
 const sampleRole = {
   code: 'project-reader',
@@ -24,21 +25,29 @@ async function insertMissing(Model, records) {
 }
 
 async function insertAccounts(accounts, roleCodes) {
-  const roles = await Role.find({ code: { $in: roleCodes } }).select('code').lean();
-  const ids = new Map(roles.map((role) => [role.code, role._id]));
+  const roles = await Role.find({ code: { $in: roleCodes } }).select('code isSystem').lean();
+  const byCode = new Map(roles.map((role) => [role.code, role]));
 
   for (const { user, roles: codes } of accounts) {
-    const now = new Date();
-    await User.updateOne({ email: user.email }, {
-      $setOnInsert: {
-        fullName: user.fullName,
-        phone: user.phone,
-        passwordHash: user.passwordHash,
-        roles: codes.map((code) => ids.get(code)),
-        createdAt: now,
-        updatedAt: now,
-      },
-    }, { upsert: true, timestamps: false, runValidators: true });
+    const selected = codes.map((code) => byCode.get(code));
+    if (selected.some((role) => !role)) throw new SeedInputError('Có vai trò chưa được khởi tạo.');
+
+    await withRoleMembership(selected, async (currentRoles, session) => {
+      if (currentRoles.length !== selected.length) {
+        throw new SeedInputError('Vai trò đã thay đổi trong lúc khởi tạo tài khoản.');
+      }
+      const now = new Date();
+      await User.updateOne({ email: user.email }, {
+        $setOnInsert: {
+          fullName: user.fullName,
+          phone: user.phone,
+          passwordHash: user.passwordHash,
+          roles: currentRoles.map((role) => role._id),
+          createdAt: now,
+          updatedAt: now,
+        },
+      }, { upsert: true, timestamps: false, runValidators: true, session });
+    });
   }
 }
 
@@ -60,7 +69,8 @@ try {
   if (accountsPath) await insertAccounts(accounts, roleCodes);
   console.log(`Đã xử lý ${permissions.length} quyền, ${roles.length} vai trò và ${accounts.length} tài khoản.`);
 } catch (error) {
-  console.error('Không thể khởi tạo dữ liệu:', error instanceof SeedInputError ? error.message : error.code ?? error.name);
+  const inputError = error instanceof SeedInputError || error instanceof RoleTransactionUnavailable;
+  console.error('Không thể khởi tạo dữ liệu:', inputError ? error.message : error.code ?? error.name);
   process.exitCode = 1;
 } finally {
   try {

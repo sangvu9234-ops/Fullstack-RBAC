@@ -5,6 +5,7 @@ import { requirePermission } from '../middleware/auth.js';
 import { Role } from '../models/Role.js';
 import { User } from '../models/User.js';
 import { sendError } from '../utils/http.js';
+import { withRoleMembership } from '../utils/roleMembership.js';
 import { parseUserPatch } from '../utils/userPatch.js';
 import { updateVisibleUser, updateVisibleUserRole } from '../utils/userStatus.js';
 import { parseNewUser } from '../utils/newUser.js';
@@ -83,15 +84,31 @@ async function changeUserRole(request, response) {
     return sendError(response, 403, 'SELF_ACTION_FORBIDDEN', 'Không thể tự gỡ vai trò của mình.');
   }
 
-  const role = await Role.findById(roleId).select('code permissions').lean();
+  const role = await Role.findById(roleId).select('code isSystem permissions').lean();
   if (!role) return roleNotFound(response);
-  if (role.permissions.some((permission) => !request.permissions.has(permission))) {
-    return sendError(response, 403, 'PRIVILEGE_ESCALATION', 'Không thể thay đổi vai trò vượt quá quyền hiện tại.');
-  }
+  if (exceedsPermissions([role], request.permissions)) return privilegeEscalation(response);
 
-  const result = await updateVisibleUserRole(userId, role, remove);
+  const result = await withRoleMembership([role], async ([current], session) => {
+    if (!current) return { missingRole: true };
+    if (exceedsPermissions([current], request.permissions)) return { exceedsPermissions: true };
+    return updateVisibleUserRole(userId, current, remove, session);
+  });
+  if (result.missingRole) return roleNotFound(response);
+  if (result.exceedsPermissions) return privilegeEscalation(response);
   if (!result.user) return updateFailure(response, result);
   return response.status(204).end();
+}
+
+function exceedsPermissions(roles, actorPermissions) {
+  return roles.some((role) => role.permissions.some((permission) => !actorPermissions.has(permission)));
+}
+
+function privilegeEscalation(response) {
+  return sendError(response, 403, 'PRIVILEGE_ESCALATION', 'Không thể thay đổi vai trò vượt quá quyền hiện tại.');
+}
+
+function selectedRoleNotFound(response) {
+  return sendError(response, 400, 'ROLE_NOT_FOUND', 'Có vai trò không tồn tại trong roleIds.');
 }
 
 function roleNotFound(response) {
@@ -110,30 +127,36 @@ async function createUser(request, response) {
   }
 
   const roleFilter = hasExplicitRoles ? { _id: { $in: roleIds } } : { code: 'member' };
-  const roles = await Role.find(roleFilter).select('code name permissions').lean();
-  if (hasExplicitRoles && roles.length !== roleIds.length) {
-    return sendError(response, 400, 'ROLE_NOT_FOUND', 'Có vai trò không tồn tại trong roleIds.');
-  }
+  const roles = await Role.find(roleFilter).select('code name isSystem permissions').lean();
+  if (hasExplicitRoles && roles.length !== roleIds.length) return selectedRoleNotFound(response);
   if (roles.length === 0) {
     return sendError(response, 503, 'SERVICE_UNAVAILABLE', 'Vai trò mặc định member chưa được khởi tạo.');
   }
-  if (roles.some((role) => role.permissions.some((permission) => !request.permissions.has(permission)))) {
-    return sendError(response, 403, 'PRIVILEGE_ESCALATION', 'Không thể gán vai trò vượt quá quyền hiện tại.');
-  }
-
+  if (exceedsPermissions(roles, request.permissions)) return privilegeEscalation(response);
   if (await User.exists({ email: user.email })) return emailAlreadyExists(response);
 
-  user.roles = roles.map((role) => role._id);
-  user.passwordHash = await bcrypt.hash(password, 12);
-
+  const passwordHash = await bcrypt.hash(password, 12);
+  let result;
   try {
-    await user.save();
+    result = await withRoleMembership(roles, async (currentRoles, session) => {
+      if (currentRoles.length !== roles.length) return { missingRole: true };
+      if (exceedsPermissions(currentRoles, request.permissions)) return { exceedsPermissions: true };
+
+      const created = new User({
+        email: user.email, fullName: user.fullName, phone: user.phone, passwordHash,
+        roles: currentRoles.map((role) => role._id),
+      });
+      await created.save({ session });
+      return { id: created.id, data: userView({ ...created.toObject(), roles: currentRoles }) };
+    });
   } catch (error) {
     if (error.code === 11000 && error.keyPattern?.email) return emailAlreadyExists(response);
     throw error;
   }
 
-  return response.location('/api/v1/users/' + user.id).status(201).json(userView({ ...user.toObject(), roles }));
+  if (result.missingRole) return selectedRoleNotFound(response);
+  if (result.exceedsPermissions) return privilegeEscalation(response);
+  return response.location('/api/v1/users/' + result.id).status(201).json(result.data);
 }
 
 async function patchUser(request, response) {

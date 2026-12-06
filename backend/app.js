@@ -6,6 +6,7 @@ import { createPermissionsRouter } from './routes/permissions.js';
 import { createRolesRouter } from './routes/roles.js';
 import { createUsersRouter } from './routes/users.js';
 import { sendError } from './utils/http.js';
+import { RoleTransactionUnavailable } from './utils/roleMembership.js';
 import { userView } from './utils/userView.js';
 
 export function createApp({ corsOrigins, isDatabaseReady, jwtSecret, accessTokenTtl }) {
@@ -45,6 +46,10 @@ export function createApp({ corsOrigins, isDatabaseReady, jwtSecret, accessToken
     }
     if (error.status === 415) {
       return sendError(response, 415, 'UNSUPPORTED_MEDIA_TYPE', 'Định dạng request không được hỗ trợ.');
+    }
+
+    if (error instanceof RoleTransactionUnavailable) {
+      return sendError(response, 503, 'SERVICE_UNAVAILABLE', error.message);
     }
 
     console.error('Lỗi xử lý request:', error.name);
