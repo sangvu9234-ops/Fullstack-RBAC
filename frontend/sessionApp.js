@@ -1,8 +1,9 @@
-import { api, errorMessage, getAccessToken, requestAccessToken, sessionExpiredEvent, setAccessToken } from './api.js';
+import { api, errorMessage, getAccessToken, permissionDeniedEvent, requestAccessToken, sessionExpiredEvent, setAccessToken } from './api.js';
 import { Login } from './components/login.js';
 import { Profile } from './components/profile.js';
+import { UsersPage } from './components/usersPage.js';
 
-const { createElement: h, Fragment, useEffect, useState } = window.React;
+const { createElement: h, Fragment, useEffect, useRef, useState } = window.React;
 
 export function mountApp(root) {
   window.ReactDOM.createRoot(root).render(h(App));
@@ -10,6 +11,31 @@ export function mountApp(root) {
 
 function App() {
   const [screen, setScreen] = useState(() => ({ kind: getAccessToken() ? 'loading' : 'sign-in' }));
+
+  const [activeTab, setActiveTab] = useState('users');
+  const [toast, setToast] = useState(null);
+  const toastTimer = useRef(null);
+  const refreshSequence = useRef(0);
+
+  function notify(kind, message) {
+    window.clearTimeout(toastTimer.current);
+    setToast({ kind, message });
+    if (kind === 'success') toastTimer.current = window.setTimeout(() => setToast(null), 4000);
+  }
+
+  async function refreshProfile() {
+    const token = getAccessToken();
+    if (!token) return;
+    const sequence = ++refreshSequence.current;
+    try {
+      const { data } = await api.get('/me');
+      if (getAccessToken() === token && refreshSequence.current === sequence) {
+        setScreen((current) => current.kind === 'profile' ? { ...current, user: data } : current);
+      }
+    } catch {
+      // Giữ hồ sơ đang hiển thị nếu lỗi mạng; interceptor xử lý token hết hạn.
+    }
+  }
 
   async function loadProfile() {
     const token = getAccessToken();
@@ -26,20 +52,36 @@ function App() {
 
   useEffect(() => {
     function expireSession() {
+      window.clearTimeout(toastTimer.current);
+      setToast(null);
       setScreen({ kind: 'sign-in', notice: 'Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.' });
     }
+
+    function permissionDenied(event) {
+      notify('error', event.detail);
+      void refreshProfile();
+    }
+
     window.addEventListener(sessionExpiredEvent, expireSession);
+    window.addEventListener(permissionDeniedEvent, permissionDenied);
     void loadProfile();
-    return () => window.removeEventListener(sessionExpiredEvent, expireSession);
+    return () => {
+      window.removeEventListener(sessionExpiredEvent, expireSession);
+      window.removeEventListener(permissionDeniedEvent, permissionDenied);
+      window.clearTimeout(toastTimer.current);
+    };
   }, []);
 
   async function login(email, password) {
     setAccessToken(await requestAccessToken(email, password));
+    setActiveTab('users');
     await loadProfile();
   }
 
   function logout() {
     setAccessToken(null);
+    window.clearTimeout(toastTimer.current);
+    setToast(null);
     setScreen({ kind: 'sign-in' });
   }
 
@@ -62,6 +104,10 @@ function App() {
     );
   }
 
+  const permissions = new Set(screen.user.permissions);
+  const canReadUsers = permissions.has('users:read');
+  const tab = activeTab === 'users' && canReadUsers ? 'users' : 'profile';
+
   return h(Fragment, null,
     h('header', { className: 'topbar' },
       h('div', { className: 'topbar-content' },
@@ -72,6 +118,20 @@ function App() {
         )
       )
     ),
-    h('main', { className: 'workspace' }, h(Profile, { user: screen.user }))
+    h('main', { className: 'workspace' },
+      h('nav', { className: 'tabs', 'aria-label': 'Quản lý tài khoản' },
+        canReadUsers && h('button', { type: 'button', 'aria-pressed': tab === 'users', onClick: () => setActiveTab('users') },
+          'Người dùng'),
+        h('button', { type: 'button', 'aria-pressed': tab === 'profile', onClick: () => setActiveTab('profile') },
+          'Hồ sơ của tôi')
+      ),
+      tab === 'users'
+        ? h(UsersPage, { user: screen.user, permissions, notify, refreshProfile })
+        : h(Profile, { user: screen.user })
+    ),
+    toast && h('div', { className: 'toast notice ' + toast.kind, role: toast.kind === 'error' ? 'alert' : 'status' },
+      h('span', null, toast.message),
+      h('button', { type: 'button', 'aria-label': 'Đóng thông báo', onClick: () => setToast(null) }, '×')
+    )
   );
 }

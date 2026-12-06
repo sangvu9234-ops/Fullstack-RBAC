@@ -6,6 +6,7 @@ let useMemory = false;
 
 export const api = window.axios.create({ baseURL, timeout: 10000, allowAbsoluteUrls: false });
 export const sessionExpiredEvent = 'rbac:session-expired';
+export const permissionDeniedEvent = 'rbac:permission-denied';
 
 export function getAccessToken() {
   if (useMemory) return fallbackToken;
@@ -41,6 +42,9 @@ api.interceptors.response.use((response) => response, (error) => {
   if (error.response?.status === 401 && error.config?.url !== loginPath && sentAuthorization === currentAuthorization) {
     setAccessToken(null);
     window.dispatchEvent(new Event(sessionExpiredEvent));
+  }
+  if (error.response?.status === 403 && token && sentAuthorization === currentAuthorization && error.config?.url !== '/me') {
+    window.dispatchEvent(new CustomEvent(permissionDeniedEvent, { detail: errorMessage(error) }));
   }
   return Promise.reject(error);
 });

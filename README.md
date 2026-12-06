@@ -118,6 +118,13 @@ Tạo thành công trả mã `201` và header `Location` trỏ tới API chi ti�
   khi tạo người dùng hoặc chạy seed tài khoản mẫu có `project-reader`.
   Các thao tác này dùng giao dịch để tránh xóa vai trò trong lúc có người gán nó.
 
+## Giao diện quản lý người dùng
+
+Tài khoản có `users:read` thấy tab Người dùng. Trang dùng API để tìm kiếm,
+lọc, sắp xếp và phân trang. Các nút thêm, sửa, khóa, xóa và gán vai trò
+hiển thị theo quyền từ `/me`. Khi lưu nhiều thay đổi vai trò, giao diện giữ
+các thay đổi đã thành công và hiển thị lỗi theo từng vai trò.
+
 ## Các mốc phát triển
 
 1. Khởi tạo kho mã và thống nhất môi trường Node.js 24.
