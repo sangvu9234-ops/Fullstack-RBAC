@@ -1,0 +1,2721 @@
+{
+  "info": {
+    "name": "Fullstack RBAC - T01–T24",
+    "description": "Chạy cả bộ theo thứ tự bằng Collection Runner trên cơ sở dữ liệu thử. Khởi tạo và dọn các bản ghi dùng riêng trong lượt chạy. Không thay đổi vai trò của bốn tài khoản đăng nhập cấu hình sẵn.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "event": [
+    {
+      "listen": "prerequest",
+      "script": {
+        "type": "text/javascript",
+        "exec": [
+          "const credentials = ['admin', 'manager', 'auditor', 'member'].flatMap((role) => [role + 'Email', role + 'Password']);",
+          "if (pm.environment.get('allowTestWrites') !== 'true' || !pm.environment.get('baseUrl') || credentials.some((key) => !pm.environment.get(key))) {",
+          "  console.warn('Chọn môi trường kiểm thử, nhập đủ 4 tài khoản và đặt allowTestWrites=true trước khi chạy.');",
+          "  pm.execution.skipRequest();",
+          "}"
+        ]
+      }
+    }
+  ],
+  "item": [
+    {
+      "name": "Chuẩn bị dữ liệu",
+      "item": [
+        {
+          "name": "S01 - Đăng nhập Admin",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const runId = pm.variables.replaceIn('{{$guid}}').replace(/-/g, '').toLowerCase();",
+                  "pm.variables.set('runId', runId);",
+                  "pm.variables.set('fixturePassword', 'KitRbac@7-' + runId);",
+                  "pm.variables.set('fixtureRoleCode', 'rbac-test-' + runId);",
+                  "pm.variables.set('loginJson', JSON.stringify({ grantType: 'password', email: pm.environment.get('adminEmail'), password: pm.environment.get('adminPassword') }));"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => {",
+                  "  pm.expect(pm.response.code).to.be.oneOf([200]);",
+                  "});",
+                  "if (pm.response.code === 200) {",
+                  "  const data = pm.response.json();",
+                  "  pm.test(\"Nhận Bearer token\", () => {",
+                  "    pm.expect(data.tokenType).to.eql('Bearer');",
+                  "    pm.expect(data.accessToken).to.be.a('string').and.not.empty;",
+                  "    pm.expect(data.expiresIn).to.be.a('number').and.above(0);",
+                  "  });",
+                  "  if (typeof data.accessToken === 'string' && data.accessToken) pm.variables.set('tokenAdmin', data.accessToken);",
+                  "  else pm.execution.setNextRequest('D01 - Xóa tài khoản T06 nếu còn');",
+                  "}",
+                  "if (pm.response.code !== 200) pm.execution.setNextRequest(\"D01 - Xóa tài khoản T06 nếu còn\");"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "noauth"
+            },
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/auth/tokens",
+            "body": {
+              "mode": "raw",
+              "raw": "{{loginJson}}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "S02 - Đăng nhập Manager",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.variables.set('loginJson', JSON.stringify({ grantType: 'password', email: pm.environment.get('managerEmail'), password: pm.environment.get('managerPassword') }));"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => {",
+                  "  pm.expect(pm.response.code).to.be.oneOf([200]);",
+                  "});",
+                  "if (pm.response.code === 200) {",
+                  "  const data = pm.response.json();",
+                  "  pm.test(\"Nhận Bearer token\", () => {",
+                  "    pm.expect(data.tokenType).to.eql('Bearer');",
+                  "    pm.expect(data.accessToken).to.be.a('string').and.not.empty;",
+                  "    pm.expect(data.expiresIn).to.be.a('number').and.above(0);",
+                  "  });",
+                  "  if (typeof data.accessToken === 'string' && data.accessToken) pm.variables.set('tokenManager', data.accessToken);",
+                  "  else pm.execution.setNextRequest('D01 - Xóa tài khoản T06 nếu còn');",
+                  "}",
+                  "if (pm.response.code !== 200) pm.execution.setNextRequest(\"D01 - Xóa tài khoản T06 nếu còn\");"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "noauth"
+            },
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/auth/tokens",
+            "body": {
+              "mode": "raw",
+              "raw": "{{loginJson}}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "S03 - Đăng nhập Auditor",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.variables.set('loginJson', JSON.stringify({ grantType: 'password', email: pm.environment.get('auditorEmail'), password: pm.environment.get('auditorPassword') }));"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => {",
+                  "  pm.expect(pm.response.code).to.be.oneOf([200]);",
+                  "});",
+                  "if (pm.response.code === 200) {",
+                  "  const data = pm.response.json();",
+                  "  pm.test(\"Nhận Bearer token\", () => {",
+                  "    pm.expect(data.tokenType).to.eql('Bearer');",
+                  "    pm.expect(data.accessToken).to.be.a('string').and.not.empty;",
+                  "    pm.expect(data.expiresIn).to.be.a('number').and.above(0);",
+                  "  });",
+                  "  if (typeof data.accessToken === 'string' && data.accessToken) pm.variables.set('tokenAuditor', data.accessToken);",
+                  "  else pm.execution.setNextRequest('D01 - Xóa tài khoản T06 nếu còn');",
+                  "}",
+                  "if (pm.response.code !== 200) pm.execution.setNextRequest(\"D01 - Xóa tài khoản T06 nếu còn\");"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "noauth"
+            },
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/auth/tokens",
+            "body": {
+              "mode": "raw",
+              "raw": "{{loginJson}}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "S04 - Đăng nhập Member",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.variables.set('loginJson', JSON.stringify({ grantType: 'password', email: pm.environment.get('memberEmail'), password: pm.environment.get('memberPassword') }));"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => {",
+                  "  pm.expect(pm.response.code).to.be.oneOf([200]);",
+                  "});",
+                  "if (pm.response.code === 200) {",
+                  "  const data = pm.response.json();",
+                  "  pm.test(\"Nhận Bearer token\", () => {",
+                  "    pm.expect(data.tokenType).to.eql('Bearer');",
+                  "    pm.expect(data.accessToken).to.be.a('string').and.not.empty;",
+                  "    pm.expect(data.expiresIn).to.be.a('number').and.above(0);",
+                  "  });",
+                  "  if (typeof data.accessToken === 'string' && data.accessToken) pm.variables.set('tokenMember', data.accessToken);",
+                  "  else pm.execution.setNextRequest('D01 - Xóa tài khoản T06 nếu còn');",
+                  "}",
+                  "if (pm.response.code !== 200) pm.execution.setNextRequest(\"D01 - Xóa tài khoản T06 nếu còn\");"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "noauth"
+            },
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/auth/tokens",
+            "body": {
+              "mode": "raw",
+              "raw": "{{loginJson}}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "S05 - Lấy ID super-admin",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const missing = [\"tokenAdmin\"].filter((key) => !pm.variables.get(key));",
+                  "if (missing.length) {",
+                  "  console.warn('Bỏ qua yêu cầu vì thiếu biến dữ liệu: ' + missing.join(', '));",
+                  "  pm.execution.skipRequest();",
+                  "}"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => {",
+                  "  pm.expect(pm.response.code).to.be.oneOf([200]);",
+                  "});",
+                  "if (pm.response.code === 200) {",
+                  "  const role = pm.response.json().data.find((item) => item.code === 'super-admin');",
+                  "  pm.test(\"Tìm thấy vai trò hệ thống\", () => {",
+                  "    pm.expect(role?.id).to.match(/^[a-f0-9]{24}$/i);",
+                  "    pm.expect(role?.isSystem).to.eql(true);",
+                  "  });",
+                  "  if (role?.id) pm.variables.set('roleAdminId', role.id);",
+                  "  else pm.execution.setNextRequest('D01 - Xóa tài khoản T06 nếu còn');",
+                  "}",
+                  "if (pm.response.code !== 200) pm.execution.setNextRequest(\"D01 - Xóa tài khoản T06 nếu còn\");"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "noauth"
+            },
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{tokenAdmin}}"
+              }
+            ],
+            "url": "{{baseUrl}}/roles?q=super-admin&limit=100"
+          }
+        },
+        {
+          "name": "S06 - Lấy ID user-manager",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const missing = [\"tokenAdmin\"].filter((key) => !pm.variables.get(key));",
+                  "if (missing.length) {",
+                  "  console.warn('Bỏ qua yêu cầu vì thiếu biến dữ liệu: ' + missing.join(', '));",
+                  "  pm.execution.skipRequest();",
+                  "}"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => {",
+                  "  pm.expect(pm.response.code).to.be.oneOf([200]);",
+                  "});",
+                  "if (pm.response.code === 200) {",
+                  "  const role = pm.response.json().data.find((item) => item.code === 'user-manager');",
+                  "  pm.test(\"Tìm thấy vai trò hệ thống\", () => {",
+                  "    pm.expect(role?.id).to.match(/^[a-f0-9]{24}$/i);",
+                  "    pm.expect(role?.isSystem).to.eql(true);",
+                  "  });",
+                  "  if (role?.id) pm.variables.set('roleManagerId', role.id);",
+                  "  else pm.execution.setNextRequest('D01 - Xóa tài khoản T06 nếu còn');",
+                  "}",
+                  "if (pm.response.code !== 200) pm.execution.setNextRequest(\"D01 - Xóa tài khoản T06 nếu còn\");"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "noauth"
+            },
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{tokenAdmin}}"
+              }
+            ],
+            "url": "{{baseUrl}}/roles?q=user-manager&limit=100"
+          }
+        },
+        {
+          "name": "S07 - Lấy ID auditor",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const missing = [\"tokenAdmin\"].filter((key) => !pm.variables.get(key));",
+                  "if (missing.length) {",
+                  "  console.warn('Bỏ qua yêu cầu vì thiếu biến dữ liệu: ' + missing.join(', '));",
+                  "  pm.execution.skipRequest();",
+                  "}"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => {",
+                  "  pm.expect(pm.response.code).to.be.oneOf([200]);",
+                  "});",
+                  "if (pm.response.code === 200) {",
+                  "  const role = pm.response.json().data.find((item) => item.code === 'auditor');",
+                  "  pm.test(\"Tìm thấy vai trò hệ thống\", () => {",
+                  "    pm.expect(role?.id).to.match(/^[a-f0-9]{24}$/i);",
+                  "    pm.expect(role?.isSystem).to.eql(true);",
+                  "  });",
+                  "  if (role?.id) pm.variables.set('roleAuditorId', role.id);",
+                  "  else pm.execution.setNextRequest('D01 - Xóa tài khoản T06 nếu còn');",
+                  "}",
+                  "if (pm.response.code !== 200) pm.execution.setNextRequest(\"D01 - Xóa tài khoản T06 nếu còn\");"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "noauth"
+            },
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{tokenAdmin}}"
+              }
+            ],
+            "url": "{{baseUrl}}/roles?q=auditor&limit=100"
+          }
+        },
+        {
+          "name": "S08 - Lấy ID member",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const missing = [\"tokenAdmin\"].filter((key) => !pm.variables.get(key));",
+                  "if (missing.length) {",
+                  "  console.warn('Bỏ qua yêu cầu vì thiếu biến dữ liệu: ' + missing.join(', '));",
+                  "  pm.execution.skipRequest();",
+                  "}"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => {",
+                  "  pm.expect(pm.response.code).to.be.oneOf([200]);",
+                  "});",
+                  "if (pm.response.code === 200) {",
+                  "  const role = pm.response.json().data.find((item) => item.code === 'member');",
+                  "  pm.test(\"Tìm thấy vai trò hệ thống\", () => {",
+                  "    pm.expect(role?.id).to.match(/^[a-f0-9]{24}$/i);",
+                  "    pm.expect(role?.isSystem).to.eql(true);",
+                  "  });",
+                  "  if (role?.id) pm.variables.set('roleMemberId', role.id);",
+                  "  else pm.execution.setNextRequest('D01 - Xóa tài khoản T06 nếu còn');",
+                  "}",
+                  "if (pm.response.code !== 200) pm.execution.setNextRequest(\"D01 - Xóa tài khoản T06 nếu còn\");"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "noauth"
+            },
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{tokenAdmin}}"
+              }
+            ],
+            "url": "{{baseUrl}}/roles?q=member&limit=100"
+          }
+        },
+        {
+          "name": "S09 - Tạo vai trò dùng riêng trong bộ kiểm thử",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const missing = [\"tokenAdmin\",\"fixtureRoleCode\"].filter((key) => !pm.variables.get(key));",
+                  "if (missing.length) {",
+                  "  console.warn('Bỏ qua yêu cầu vì thiếu biến dữ liệu: ' + missing.join(', '));",
+                  "  pm.execution.skipRequest();",
+                  "}"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 201', () => {",
+                  "  pm.expect(pm.response.code).to.be.oneOf([201]);",
+                  "});",
+                  "if (pm.response.code === 201) {",
+                  "  const id = pm.response.json().id;",
+                  "  pm.test(\"Có ID hợp lệ\", () => {",
+                  "    pm.expect(id).to.match(/^[a-f0-9]{24}$/i);",
+                  "  });",
+                  "  if (typeof id === 'string' && /^[a-f0-9]{24}$/i.test(id)) pm.variables.set('fixtureRoleId', id);",
+                  "  else pm.execution.setNextRequest('D01 - Xóa tài khoản T06 nếu còn');",
+                  "}",
+                  "if (pm.response.code !== 201) pm.execution.setNextRequest(\"D01 - Xóa tài khoản T06 nếu còn\");"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "noauth"
+            },
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{tokenAdmin}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/roles",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"code\": \"{{fixtureRoleCode}}\",\n  \"name\": \"Vai trò kiểm thử RBAC\",\n  \"permissions\": [\n    \"users:read\"\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "S10 - Tạo người dùng Nguyen đang hoạt động và giữ vai trò thử",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const missing = [\"tokenAdmin\",\"runId\",\"fixturePassword\",\"fixtureRoleId\"].filter((key) => !pm.variables.get(key));",
+                  "if (missing.length) {",
+                  "  console.warn('Bỏ qua yêu cầu vì thiếu biến dữ liệu: ' + missing.join(', '));",
+                  "  pm.execution.skipRequest();",
+                  "}"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 201', () => {",
+                  "  pm.expect(pm.response.code).to.be.oneOf([201]);",
+                  "});",
+                  "if (pm.response.code === 201) {",
+                  "  const id = pm.response.json().id;",
+                  "  pm.test(\"Có ID hợp lệ\", () => {",
+                  "    pm.expect(id).to.match(/^[a-f0-9]{24}$/i);",
+                  "  });",
+                  "  if (typeof id === 'string' && /^[a-f0-9]{24}$/i.test(id)) pm.variables.set('activeFixtureId', id);",
+                  "  else pm.execution.setNextRequest('D01 - Xóa tài khoản T06 nếu còn');",
+                  "}",
+                  "if (pm.response.code !== 201) pm.execution.setNextRequest(\"D01 - Xóa tài khoản T06 nếu còn\");"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "noauth"
+            },
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{tokenAdmin}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/users",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"nguyen-active-{{runId}}@example.invalid\",\n  \"fullName\": \"Nguyen Active {{runId}}\",\n  \"password\": \"{{fixturePassword}}\",\n  \"roleIds\": [\n    \"{{fixtureRoleId}}\"\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "S11 - Tạo người dùng Nguyen để khóa",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const missing = [\"tokenAdmin\",\"runId\",\"fixturePassword\"].filter((key) => !pm.variables.get(key));",
+                  "if (missing.length) {",
+                  "  console.warn('Bỏ qua yêu cầu vì thiếu biến dữ liệu: ' + missing.join(', '));",
+                  "  pm.execution.skipRequest();",
+                  "}"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 201', () => {",
+                  "  pm.expect(pm.response.code).to.be.oneOf([201]);",
+                  "});",
+                  "if (pm.response.code === 201) {",
+                  "  const id = pm.response.json().id;",
+                  "  pm.test(\"Có ID hợp lệ\", () => {",
+                  "    pm.expect(id).to.match(/^[a-f0-9]{24}$/i);",
+                  "  });",
+                  "  if (typeof id === 'string' && /^[a-f0-9]{24}$/i.test(id)) pm.variables.set('lockedFixtureId', id);",
+                  "  else pm.execution.setNextRequest('D01 - Xóa tài khoản T06 nếu còn');",
+                  "}",
+                  "if (pm.response.code !== 201) pm.execution.setNextRequest(\"D01 - Xóa tài khoản T06 nếu còn\");"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "noauth"
+            },
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{tokenAdmin}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/users",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"nguyen-locked-{{runId}}@example.invalid\",\n  \"fullName\": \"Nguyen Locked {{runId}}\",\n  \"password\": \"{{fixturePassword}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "S12 - Khóa người dùng thử",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const missing = [\"tokenAdmin\",\"lockedFixtureId\"].filter((key) => !pm.variables.get(key));",
+                  "if (missing.length) {",
+                  "  console.warn('Bỏ qua yêu cầu vì thiếu biến dữ liệu: ' + missing.join(', '));",
+                  "  pm.execution.skipRequest();",
+                  "}"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => {",
+                  "  pm.expect(pm.response.code).to.be.oneOf([200]);",
+                  "});",
+                  "if (pm.response.code === 200) {",
+                  "  pm.test(\"Tài khoản thử đã khóa\", () => {",
+                  "    pm.expect(pm.response.json().status).to.eql('locked');",
+                  "  });",
+                  "}",
+                  "if (pm.response.code !== 200) pm.execution.setNextRequest(\"D01 - Xóa tài khoản T06 nếu còn\");"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "noauth"
+            },
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{tokenAdmin}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/users/{{lockedFixtureId}}",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"status\": \"locked\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "S13 - Tạo quản lý tạm dùng riêng cho T15",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const missing = [\"tokenAdmin\",\"runId\",\"fixturePassword\",\"roleManagerId\"].filter((key) => !pm.variables.get(key));",
+                  "if (missing.length) {",
+                  "  console.warn('Bỏ qua yêu cầu vì thiếu biến dữ liệu: ' + missing.join(', '));",
+                  "  pm.execution.skipRequest();",
+                  "}"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 201', () => {",
+                  "  pm.expect(pm.response.code).to.be.oneOf([201]);",
+                  "});",
+                  "if (pm.response.code === 201) {",
+                  "  const id = pm.response.json().id;",
+                  "  pm.test(\"Có ID hợp lệ\", () => {",
+                  "    pm.expect(id).to.match(/^[a-f0-9]{24}$/i);",
+                  "  });",
+                  "  if (typeof id === 'string' && /^[a-f0-9]{24}$/i.test(id)) pm.variables.set('tempManagerId', id);",
+                  "  else pm.execution.setNextRequest('D01 - Xóa tài khoản T06 nếu còn');",
+                  "}",
+                  "if (pm.response.code !== 201) pm.execution.setNextRequest(\"D01 - Xóa tài khoản T06 nếu còn\");"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "noauth"
+            },
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{tokenAdmin}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/users",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"temporary-manager-{{runId}}@example.invalid\",\n  \"fullName\": \"Quản lý tạm {{runId}}\",\n  \"password\": \"{{fixturePassword}}\",\n  \"roleIds\": [\n    \"{{roleManagerId}}\"\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "S14 - Đăng nhập quản lý tạm",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.variables.set('loginJson', JSON.stringify({ grantType: 'password', email: pm.variables.replaceIn('temporary-manager-{{runId}}@example.invalid'), password: pm.variables.get('fixturePassword') }));"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => {",
+                  "  pm.expect(pm.response.code).to.be.oneOf([200]);",
+                  "});",
+                  "if (pm.response.code === 200) {",
+                  "  const data = pm.response.json();",
+                  "  pm.test(\"Nhận Bearer token\", () => {",
+                  "    pm.expect(data.tokenType).to.eql('Bearer');",
+                  "    pm.expect(data.accessToken).to.be.a('string').and.not.empty;",
+                  "    pm.expect(data.expiresIn).to.be.a('number').and.above(0);",
+                  "  });",
+                  "  if (typeof data.accessToken === 'string' && data.accessToken) pm.variables.set('tokenTempManager', data.accessToken);",
+                  "  else pm.execution.setNextRequest('D01 - Xóa tài khoản T06 nếu còn');",
+                  "}",
+                  "if (pm.response.code !== 200) pm.execution.setNextRequest(\"D01 - Xóa tài khoản T06 nếu còn\");"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "noauth"
+            },
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/auth/tokens",
+            "body": {
+              "mode": "raw",
+              "raw": "{{loginJson}}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Kiểm thử T01–T24",
+      "item": [
+        {
+          "name": "T01 - Danh sách thiếu token",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 401', () => {",
+                  "  pm.expect(pm.response.code).to.be.oneOf([401]);",
+                  "});",
+                  "if (pm.response.code === 401) {",
+                  "  pm.test(\"Mã lỗi UNAUTHENTICATED\", () => {",
+                  "    pm.expect(pm.response.json().error.code).to.eql('UNAUTHENTICATED');",
+                  "  });",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "noauth"
+            },
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/users"
+          }
+        },
+        {
+          "name": "T02 - Thành viên không có quyền đọc",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const missing = [\"tokenMember\"].filter((key) => !pm.variables.get(key));",
+                  "if (missing.length) {",
+                  "  console.warn('Bỏ qua yêu cầu vì thiếu biến dữ liệu: ' + missing.join(', '));",
+                  "  pm.execution.skipRequest();",
+                  "}"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 403', () => {",
+                  "  pm.expect(pm.response.code).to.be.oneOf([403]);",
+                  "});",
+                  "if (pm.response.code === 403) {",
+                  "  pm.test(\"Mã lỗi FORBIDDEN\", () => {",
+                  "    pm.expect(pm.response.json().error.code).to.eql('FORBIDDEN');",
+                  "  });",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "noauth"
+            },
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{tokenMember}}"
+              }
+            ],
+            "url": "{{baseUrl}}/users"
+          }
+        },
+        {
+          "name": "T03 - Phân trang và sắp xếp danh sách",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const missing = [\"tokenAuditor\"].filter((key) => !pm.variables.get(key));",
+                  "if (missing.length) {",
+                  "  console.warn('Bỏ qua yêu cầu vì thiếu biến dữ liệu: ' + missing.join(', '));",
+                  "  pm.execution.skipRequest();",
+                  "}"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => {",
+                  "  pm.expect(pm.response.code).to.be.oneOf([200]);",
+                  "});",
+                  "if (pm.response.code === 200) {",
+                  "  pm.test(\"Meta và số bản ghi trang 2 khớp\", () => {",
+                  "    const { data, meta } = pm.response.json();",
+                  "    pm.expect(meta.page).to.eql(2);",
+                  "    pm.expect(meta.limit).to.eql(3);",
+                  "    pm.expect(meta.totalItems).to.be.at.least(4);",
+                  "    pm.expect(meta.totalPages).to.eql(Math.ceil(meta.totalItems / 3));",
+                  "    pm.expect(data).to.have.lengthOf(Math.min(3, meta.totalItems - 3));",
+                  "    pm.expect(new Set(data.map((item) => item.id)).size).to.eql(data.length);",
+                  "  });",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "noauth"
+            },
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{tokenAuditor}}"
+              }
+            ],
+            "url": "{{baseUrl}}/users?page=2&limit=3&sort=fullName"
+          }
+        },
+        {
+          "name": "T04 - Tìm Nguyen và chỉ lấy tài khoản hoạt động",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const missing = [\"tokenAuditor\"].filter((key) => !pm.variables.get(key));",
+                  "if (missing.length) {",
+                  "  console.warn('Bỏ qua yêu cầu vì thiếu biến dữ liệu: ' + missing.join(', '));",
+                  "  pm.execution.skipRequest();",
+                  "}"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => {",
+                  "  pm.expect(pm.response.code).to.be.oneOf([200]);",
+                  "});",
+                  "if (pm.response.code === 200) {",
+                  "  pm.test(\"Bản ghi trả về khớp cả từ khóa và trạng thái\", () => {",
+                  "    const { data } = pm.response.json();",
+                  "    const ids = data.map((item) => item.id);",
+                  "    pm.expect(ids).to.include(pm.variables.get('activeFixtureId'));",
+                  "    pm.expect(ids).not.to.include(pm.variables.get('lockedFixtureId'));",
+                  "    for (const item of data) {",
+                  "      pm.expect(item.status).to.eql('active');",
+                  "      pm.expect([item.fullName, item.email].some((value) => /nguyen/i.test(value))).to.eql(true);",
+                  "    }",
+                  "  });",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "noauth"
+            },
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{tokenAuditor}}"
+              }
+            ],
+            "url": "{{baseUrl}}/users?q=nguyen&status=active"
+          }
+        },
+        {
+          "name": "T05 - Giới hạn phân trang không hợp lệ",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const missing = [\"tokenAuditor\"].filter((key) => !pm.variables.get(key));",
+                  "if (missing.length) {",
+                  "  console.warn('Bỏ qua yêu cầu vì thiếu biến dữ liệu: ' + missing.join(', '));",
+                  "  pm.execution.skipRequest();",
+                  "}"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 400', () => {",
+                  "  pm.expect(pm.response.code).to.be.oneOf([400]);",
+                  "});",
+                  "if (pm.response.code === 400) {",
+                  "  pm.test(\"Mã lỗi INVALID_QUERY_PARAMETER\", () => {",
+                  "    pm.expect(pm.response.json().error.code).to.eql('INVALID_QUERY_PARAMETER');",
+                  "  });",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "noauth"
+            },
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{tokenAuditor}}"
+              }
+            ],
+            "url": "{{baseUrl}}/users?limit=500"
+          }
+        },
+        {
+          "name": "T06 - Tạo người dùng hợp lệ",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const missing = [\"tokenManager\",\"runId\",\"fixturePassword\"].filter((key) => !pm.variables.get(key));",
+                  "if (missing.length) {",
+                  "  console.warn('Bỏ qua yêu cầu vì thiếu biến dữ liệu: ' + missing.join(', '));",
+                  "  pm.execution.skipRequest();",
+                  "}"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 201', () => {",
+                  "  pm.expect(pm.response.code).to.be.oneOf([201]);",
+                  "});",
+                  "if (pm.response.code === 201) {",
+                  "  const id = pm.response.json().id;",
+                  "  pm.test(\"Có ID hợp lệ\", () => {",
+                  "    pm.expect(id).to.match(/^[a-f0-9]{24}$/i);",
+                  "  });",
+                  "  if (typeof id === 'string' && /^[a-f0-9]{24}$/i.test(id)) pm.variables.set('createdUserId', id);",
+                  "  else pm.execution.setNextRequest('D01 - Xóa tài khoản T06 nếu còn');",
+                  "  const user = pm.response.json();",
+                  "  pm.variables.set('createdUserSnapshot', JSON.stringify(user));",
+                  "  pm.test(\"Có Location, mặc định member và không trả mật khẩu\", () => {",
+                  "    pm.expect(pm.response.headers.get('Location')).to.eql('/api/v1/users/' + user.id);",
+                  "    pm.expect(user).not.to.have.property('passwordHash');",
+                  "    pm.expect(user).not.to.have.property('password');",
+                  "    pm.expect(user.roles.map((role) => role.code)).to.eql(['member']);",
+                  "  });",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "noauth"
+            },
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{tokenManager}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/users",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"created-user-{{runId}}@example.invalid\",\n  \"fullName\": \"Người dùng thử {{runId}}\",\n  \"password\": \"{{fixturePassword}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "T07 - Từ chối email trùng",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const missing = [\"tokenManager\",\"runId\",\"fixturePassword\"].filter((key) => !pm.variables.get(key));",
+                  "if (missing.length) {",
+                  "  console.warn('Bỏ qua yêu cầu vì thiếu biến dữ liệu: ' + missing.join(', '));",
+                  "  pm.execution.skipRequest();",
+                  "}"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 409', () => {",
+                  "  pm.expect(pm.response.code).to.be.oneOf([409]);",
+                  "});",
+                  "if (pm.response.code === 409) {",
+                  "  pm.test(\"Mã lỗi EMAIL_ALREADY_EXISTS\", () => {",
+                  "    pm.expect(pm.response.json().error.code).to.eql('EMAIL_ALREADY_EXISTS');",
+                  "  });",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "noauth"
+            },
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{tokenManager}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/users",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"created-user-{{runId}}@example.invalid\",\n  \"fullName\": \"Người dùng thử {{runId}}\",\n  \"password\": \"{{fixturePassword}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "T08 - Từ chối mật khẩu yếu",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const missing = [\"tokenManager\",\"runId\"].filter((key) => !pm.variables.get(key));",
+                  "if (missing.length) {",
+                  "  console.warn('Bỏ qua yêu cầu vì thiếu biến dữ liệu: ' + missing.join(', '));",
+                  "  pm.execution.skipRequest();",
+                  "}"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 400', () => {",
+                  "  pm.expect(pm.response.code).to.be.oneOf([400]);",
+                  "});",
+                  "if (pm.response.code === 400) {",
+                  "  pm.test(\"Mã lỗi VALIDATION_ERROR\", () => {",
+                  "    pm.expect(pm.response.json().error.code).to.eql('VALIDATION_ERROR');",
+                  "  });",
+                  "  pm.test(\"Lỗi WEAK_PASSWORD tại trường password\", () => {",
+                  "    pm.expect(pm.response.json().error.details.some((entry) => entry.field === 'password' && entry.issue === 'WEAK_PASSWORD')).to.eql(true);",
+                  "  });",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "noauth"
+            },
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{tokenManager}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/users",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"weak-{{runId}}@example.invalid\",\n  \"fullName\": \"Người dùng thử mật khẩu yếu\",\n  \"password\": \"123\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "T09 - Tạo người dùng với vai trò vượt quyền bị từ chối",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const missing = [\"tokenManager\",\"runId\",\"fixturePassword\",\"roleAdminId\"].filter((key) => !pm.variables.get(key));",
+                  "if (missing.length) {",
+                  "  console.warn('Bỏ qua yêu cầu vì thiếu biến dữ liệu: ' + missing.join(', '));",
+                  "  pm.execution.skipRequest();",
+                  "}"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 403', () => {",
+                  "  pm.expect(pm.response.code).to.be.oneOf([403]);",
+                  "});",
+                  "if (pm.response.code === 403) {",
+                  "  pm.test(\"Mã lỗi PRIVILEGE_ESCALATION\", () => {",
+                  "    pm.expect(pm.response.json().error.code).to.eql('PRIVILEGE_ESCALATION');",
+                  "  });",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "noauth"
+            },
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{tokenManager}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/users",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"over-limit-{{runId}}@example.invalid\",\n  \"fullName\": \"Người dùng thử quyền\",\n  \"password\": \"{{fixturePassword}}\",\n  \"roleIds\": [\n    \"{{roleAdminId}}\"\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "T10 - PATCH chỉ thay số điện thoại",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const missing = [\"tokenManager\",\"createdUserId\"].filter((key) => !pm.variables.get(key));",
+                  "if (missing.length) {",
+                  "  console.warn('Bỏ qua yêu cầu vì thiếu biến dữ liệu: ' + missing.join(', '));",
+                  "  pm.execution.skipRequest();",
+                  "}"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => {",
+                  "  pm.expect(pm.response.code).to.be.oneOf([200]);",
+                  "});",
+                  "if (pm.response.code === 200) {",
+                  "  pm.test(\"Số điện thoại mới và hồ sơ cũ giữ nguyên\", () => {",
+                  "    const previous = JSON.parse(pm.variables.get('createdUserSnapshot'));",
+                  "    const current = pm.response.json();",
+                  "    pm.expect(current.phone).to.eql('+84911222333');",
+                  "    for (const field of ['id', 'email', 'fullName', 'roles', 'status', 'lastLoginAt', 'createdAt']) {",
+                  "      pm.expect(current[field], field).to.deep.eql(previous[field]);",
+                  "    }",
+                  "  });",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "noauth"
+            },
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{tokenManager}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/users/{{createdUserId}}",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"phone\": \"+84911222333\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "T11 - PATCH từ chối thay roles trực tiếp",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const missing = [\"tokenManager\",\"createdUserId\",\"roleAuditorId\"].filter((key) => !pm.variables.get(key));",
+                  "if (missing.length) {",
+                  "  console.warn('Bỏ qua yêu cầu vì thiếu biến dữ liệu: ' + missing.join(', '));",
+                  "  pm.execution.skipRequest();",
+                  "}"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 400', () => {",
+                  "  pm.expect(pm.response.code).to.be.oneOf([400]);",
+                  "});",
+                  "if (pm.response.code === 400) {",
+                  "  pm.test(\"Mã lỗi VALIDATION_ERROR\", () => {",
+                  "    pm.expect(pm.response.json().error.code).to.eql('VALIDATION_ERROR');",
+                  "  });",
+                  "  pm.test(\"Lỗi FIELD_NOT_ALLOWED tại trường roles\", () => {",
+                  "    pm.expect(pm.response.json().error.details.some((entry) => entry.field === 'roles' && entry.issue === 'FIELD_NOT_ALLOWED')).to.eql(true);",
+                  "  });",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "noauth"
+            },
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{tokenManager}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/users/{{createdUserId}}",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"roles\": [\n    \"{{roleAuditorId}}\"\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "T12a - Lấy ID của tài khoản quản lý",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const missing = [\"tokenManager\"].filter((key) => !pm.variables.get(key));",
+                  "if (missing.length) {",
+                  "  console.warn('Bỏ qua yêu cầu vì thiếu biến dữ liệu: ' + missing.join(', '));",
+                  "  pm.execution.skipRequest();",
+                  "}"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => {",
+                  "  pm.expect(pm.response.code).to.be.oneOf([200]);",
+                  "});",
+                  "if (pm.response.code === 200) {",
+                  "  const id = pm.response.json().id;",
+                  "  pm.test(\"Có ID hợp lệ\", () => {",
+                  "    pm.expect(id).to.match(/^[a-f0-9]{24}$/i);",
+                  "  });",
+                  "  if (typeof id === 'string' && /^[a-f0-9]{24}$/i.test(id)) pm.variables.set('managerId', id);",
+                  "  else pm.execution.setNextRequest('D01 - Xóa tài khoản T06 nếu còn');",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "noauth"
+            },
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{tokenManager}}"
+              }
+            ],
+            "url": "{{baseUrl}}/me"
+          }
+        },
+        {
+          "name": "T12 - Từ chối tự khóa tài khoản",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const missing = [\"tokenManager\",\"managerId\"].filter((key) => !pm.variables.get(key));",
+                  "if (missing.length) {",
+                  "  console.warn('Bỏ qua yêu cầu vì thiếu biến dữ liệu: ' + missing.join(', '));",
+                  "  pm.execution.skipRequest();",
+                  "}"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 403', () => {",
+                  "  pm.expect(pm.response.code).to.be.oneOf([403]);",
+                  "});",
+                  "if (pm.response.code === 403) {",
+                  "  pm.test(\"Mã lỗi SELF_ACTION_FORBIDDEN\", () => {",
+                  "    pm.expect(pm.response.json().error.code).to.eql('SELF_ACTION_FORBIDDEN');",
+                  "  });",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "noauth"
+            },
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{tokenManager}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/users/{{managerId}}",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"status\": \"locked\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "T13a - Gán auditor lần đầu",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const missing = [\"tokenManager\",\"createdUserId\",\"roleAuditorId\"].filter((key) => !pm.variables.get(key));",
+                  "if (missing.length) {",
+                  "  console.warn('Bỏ qua yêu cầu vì thiếu biến dữ liệu: ' + missing.join(', '));",
+                  "  pm.execution.skipRequest();",
+                  "}"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 204', () => {",
+                  "  pm.expect(pm.response.code).to.be.oneOf([204]);",
+                  "});",
+                  "if (pm.response.code === 204) {",
+                  "  pm.test(\"Phản hồi 204 không có body\", () => {",
+                  "    pm.expect(pm.response.text()).to.eql('');",
+                  "  });",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "noauth"
+            },
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{tokenManager}}"
+              }
+            ],
+            "url": "{{baseUrl}}/users/{{createdUserId}}/roles/{{roleAuditorId}}"
+          }
+        },
+        {
+          "name": "T13b - Gán auditor lần hai",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const missing = [\"tokenManager\",\"createdUserId\",\"roleAuditorId\"].filter((key) => !pm.variables.get(key));",
+                  "if (missing.length) {",
+                  "  console.warn('Bỏ qua yêu cầu vì thiếu biến dữ liệu: ' + missing.join(', '));",
+                  "  pm.execution.skipRequest();",
+                  "}"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 204', () => {",
+                  "  pm.expect(pm.response.code).to.be.oneOf([204]);",
+                  "});",
+                  "if (pm.response.code === 204) {",
+                  "  pm.test(\"Phản hồi 204 không có body\", () => {",
+                  "    pm.expect(pm.response.text()).to.eql('');",
+                  "  });",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "noauth"
+            },
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{tokenManager}}"
+              }
+            ],
+            "url": "{{baseUrl}}/users/{{createdUserId}}/roles/{{roleAuditorId}}"
+          }
+        },
+        {
+          "name": "T13 - Vai trò auditor không bị trùng",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const missing = [\"tokenManager\",\"createdUserId\"].filter((key) => !pm.variables.get(key));",
+                  "if (missing.length) {",
+                  "  console.warn('Bỏ qua yêu cầu vì thiếu biến dữ liệu: ' + missing.join(', '));",
+                  "  pm.execution.skipRequest();",
+                  "}"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => {",
+                  "  pm.expect(pm.response.code).to.be.oneOf([200]);",
+                  "});",
+                  "if (pm.response.code === 200) {",
+                  "  pm.test(\"Chỉ có một auditor và vai trò member được giữ\", () => {",
+                  "    const { data, meta } = pm.response.json();",
+                  "    const codes = data.map((role) => role.code);",
+                  "    pm.expect(codes).to.have.members(['member', 'auditor']);",
+                  "    pm.expect(codes.filter((role) => role === 'auditor')).to.have.lengthOf(1);",
+                  "    pm.expect(meta.totalItems).to.eql(2);",
+                  "  });",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "noauth"
+            },
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{tokenManager}}"
+              }
+            ],
+            "url": "{{baseUrl}}/users/{{createdUserId}}/roles"
+          }
+        },
+        {
+          "name": "T14 - Gán vai trò vượt quyền bị từ chối",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const missing = [\"tokenManager\",\"createdUserId\",\"roleAdminId\"].filter((key) => !pm.variables.get(key));",
+                  "if (missing.length) {",
+                  "  console.warn('Bỏ qua yêu cầu vì thiếu biến dữ liệu: ' + missing.join(', '));",
+                  "  pm.execution.skipRequest();",
+                  "}"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 403', () => {",
+                  "  pm.expect(pm.response.code).to.be.oneOf([403]);",
+                  "});",
+                  "if (pm.response.code === 403) {",
+                  "  pm.test(\"Mã lỗi PRIVILEGE_ESCALATION\", () => {",
+                  "    pm.expect(pm.response.json().error.code).to.eql('PRIVILEGE_ESCALATION');",
+                  "  });",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "noauth"
+            },
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{tokenManager}}"
+              }
+            ],
+            "url": "{{baseUrl}}/users/{{createdUserId}}/roles/{{roleAdminId}}"
+          }
+        },
+        {
+          "name": "T15a - Token cũ có quyền trước khi thu hồi",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const missing = [\"tokenTempManager\"].filter((key) => !pm.variables.get(key));",
+                  "if (missing.length) {",
+                  "  console.warn('Bỏ qua yêu cầu vì thiếu biến dữ liệu: ' + missing.join(', '));",
+                  "  pm.execution.skipRequest();",
+                  "}"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => {",
+                  "  pm.expect(pm.response.code).to.be.oneOf([200]);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "noauth"
+            },
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{tokenTempManager}}"
+              }
+            ],
+            "url": "{{baseUrl}}/users"
+          }
+        },
+        {
+          "name": "T15b - Thu hồi vai trò user-manager của tài khoản tạm",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const missing = [\"tokenAdmin\",\"tempManagerId\",\"roleManagerId\"].filter((key) => !pm.variables.get(key));",
+                  "if (missing.length) {",
+                  "  console.warn('Bỏ qua yêu cầu vì thiếu biến dữ liệu: ' + missing.join(', '));",
+                  "  pm.execution.skipRequest();",
+                  "}"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 204', () => {",
+                  "  pm.expect(pm.response.code).to.be.oneOf([204]);",
+                  "});",
+                  "if (pm.response.code === 204) {",
+                  "  pm.test(\"Phản hồi 204 không có body\", () => {",
+                  "    pm.expect(pm.response.text()).to.eql('');",
+                  "  });",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "noauth"
+            },
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{tokenAdmin}}"
+              }
+            ],
+            "url": "{{baseUrl}}/users/{{tempManagerId}}/roles/{{roleManagerId}}"
+          }
+        },
+        {
+          "name": "T15 - Token cũ mất quyền ngay",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const missing = [\"tokenTempManager\"].filter((key) => !pm.variables.get(key));",
+                  "if (missing.length) {",
+                  "  console.warn('Bỏ qua yêu cầu vì thiếu biến dữ liệu: ' + missing.join(', '));",
+                  "  pm.execution.skipRequest();",
+                  "}"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 403', () => {",
+                  "  pm.expect(pm.response.code).to.be.oneOf([403]);",
+                  "});",
+                  "if (pm.response.code === 403) {",
+                  "  pm.test(\"Mã lỗi FORBIDDEN\", () => {",
+                  "    pm.expect(pm.response.json().error.code).to.eql('FORBIDDEN');",
+                  "  });",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "noauth"
+            },
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{tokenTempManager}}"
+              }
+            ],
+            "url": "{{baseUrl}}/users"
+          }
+        },
+        {
+          "name": "T16 - User-manager không có quyền xóa",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const missing = [\"tokenManager\",\"createdUserId\"].filter((key) => !pm.variables.get(key));",
+                  "if (missing.length) {",
+                  "  console.warn('Bỏ qua yêu cầu vì thiếu biến dữ liệu: ' + missing.join(', '));",
+                  "  pm.execution.skipRequest();",
+                  "}"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 403', () => {",
+                  "  pm.expect(pm.response.code).to.be.oneOf([403]);",
+                  "});",
+                  "if (pm.response.code === 403) {",
+                  "  pm.test(\"Mã lỗi FORBIDDEN\", () => {",
+                  "    pm.expect(pm.response.json().error.code).to.eql('FORBIDDEN');",
+                  "  });",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "noauth"
+            },
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{tokenManager}}"
+              }
+            ],
+            "url": "{{baseUrl}}/users/{{createdUserId}}"
+          }
+        },
+        {
+          "name": "T17a - Super-admin xóa mềm người dùng thử",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const missing = [\"tokenAdmin\",\"createdUserId\"].filter((key) => !pm.variables.get(key));",
+                  "if (missing.length) {",
+                  "  console.warn('Bỏ qua yêu cầu vì thiếu biến dữ liệu: ' + missing.join(', '));",
+                  "  pm.execution.skipRequest();",
+                  "}"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 204', () => {",
+                  "  pm.expect(pm.response.code).to.be.oneOf([204]);",
+                  "});",
+                  "if (pm.response.code === 204) {",
+                  "  pm.test(\"Phản hồi 204 không có body\", () => {",
+                  "    pm.expect(pm.response.text()).to.eql('');",
+                  "  });",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "noauth"
+            },
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{tokenAdmin}}"
+              }
+            ],
+            "url": "{{baseUrl}}/users/{{createdUserId}}"
+          }
+        },
+        {
+          "name": "T17b - Hồ sơ đã xóa trả 404",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const missing = [\"tokenAdmin\",\"createdUserId\"].filter((key) => !pm.variables.get(key));",
+                  "if (missing.length) {",
+                  "  console.warn('Bỏ qua yêu cầu vì thiếu biến dữ liệu: ' + missing.join(', '));",
+                  "  pm.execution.skipRequest();",
+                  "}"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 404', () => {",
+                  "  pm.expect(pm.response.code).to.be.oneOf([404]);",
+                  "});",
+                  "if (pm.response.code === 404) {",
+                  "  pm.test(\"Mã lỗi USER_NOT_FOUND\", () => {",
+                  "    pm.expect(pm.response.json().error.code).to.eql('USER_NOT_FOUND');",
+                  "  });",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "noauth"
+            },
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{tokenAdmin}}"
+              }
+            ],
+            "url": "{{baseUrl}}/users/{{createdUserId}}"
+          }
+        },
+        {
+          "name": "T17 - Tài khoản đã xóa không còn đăng nhập được",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.variables.set('loginJson', JSON.stringify({ grantType: 'password', email: pm.variables.replaceIn('created-user-{{runId}}@example.invalid'), password: pm.variables.get('fixturePassword') }));"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 401', () => {",
+                  "  pm.expect(pm.response.code).to.be.oneOf([401]);",
+                  "});",
+                  "if (pm.response.code === 401) {",
+                  "  pm.test(\"Mã lỗi INVALID_CREDENTIALS\", () => {",
+                  "    pm.expect(pm.response.json().error.code).to.eql('INVALID_CREDENTIALS');",
+                  "  });",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "noauth"
+            },
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/auth/tokens",
+            "body": {
+              "mode": "raw",
+              "raw": "{{loginJson}}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "T18 - ID sai định dạng trả 404",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const missing = [\"tokenAdmin\"].filter((key) => !pm.variables.get(key));",
+                  "if (missing.length) {",
+                  "  console.warn('Bỏ qua yêu cầu vì thiếu biến dữ liệu: ' + missing.join(', '));",
+                  "  pm.execution.skipRequest();",
+                  "}"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 404', () => {",
+                  "  pm.expect(pm.response.code).to.be.oneOf([404]);",
+                  "});",
+                  "if (pm.response.code === 404) {",
+                  "  pm.test(\"Mã lỗi USER_NOT_FOUND\", () => {",
+                  "    pm.expect(pm.response.json().error.code).to.eql('USER_NOT_FOUND');",
+                  "  });",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "noauth"
+            },
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{tokenAdmin}}"
+              }
+            ],
+            "url": "{{baseUrl}}/users/abc"
+          }
+        },
+        {
+          "name": "T19 - Từ chối mã vai trò trùng",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const missing = [\"tokenAdmin\",\"fixtureRoleCode\"].filter((key) => !pm.variables.get(key));",
+                  "if (missing.length) {",
+                  "  console.warn('Bỏ qua yêu cầu vì thiếu biến dữ liệu: ' + missing.join(', '));",
+                  "  pm.execution.skipRequest();",
+                  "}"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 409', () => {",
+                  "  pm.expect(pm.response.code).to.be.oneOf([409]);",
+                  "});",
+                  "if (pm.response.code === 409) {",
+                  "  pm.test(\"Mã lỗi ROLE_CODE_EXISTS\", () => {",
+                  "    pm.expect(pm.response.json().error.code).to.eql('ROLE_CODE_EXISTS');",
+                  "  });",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "noauth"
+            },
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{tokenAdmin}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/roles",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"code\": \"{{fixtureRoleCode}}\",\n  \"name\": \"Vai trò trùng mã\",\n  \"permissions\": []\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "T20 - Bảo vệ bộ quyền vai trò hệ thống",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const missing = [\"tokenAdmin\",\"roleMemberId\"].filter((key) => !pm.variables.get(key));",
+                  "if (missing.length) {",
+                  "  console.warn('Bỏ qua yêu cầu vì thiếu biến dữ liệu: ' + missing.join(', '));",
+                  "  pm.execution.skipRequest();",
+                  "}"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 409', () => {",
+                  "  pm.expect(pm.response.code).to.be.oneOf([409]);",
+                  "});",
+                  "if (pm.response.code === 409) {",
+                  "  pm.test(\"Mã lỗi SYSTEM_ROLE_PROTECTED\", () => {",
+                  "    pm.expect(pm.response.json().error.code).to.eql('SYSTEM_ROLE_PROTECTED');",
+                  "  });",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "noauth"
+            },
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{tokenAdmin}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/roles/{{roleMemberId}}/permissions",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"permissions\": [\n    \"users:read\"\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "T21 - Từ chối xóa vai trò đang được dùng",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const missing = [\"tokenAdmin\",\"fixtureRoleId\"].filter((key) => !pm.variables.get(key));",
+                  "if (missing.length) {",
+                  "  console.warn('Bỏ qua yêu cầu vì thiếu biến dữ liệu: ' + missing.join(', '));",
+                  "  pm.execution.skipRequest();",
+                  "}"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 409', () => {",
+                  "  pm.expect(pm.response.code).to.be.oneOf([409]);",
+                  "});",
+                  "if (pm.response.code === 409) {",
+                  "  pm.test(\"Mã lỗi ROLE_IN_USE\", () => {",
+                  "    pm.expect(pm.response.json().error.code).to.eql('ROLE_IN_USE');",
+                  "  });",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "noauth"
+            },
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{tokenAdmin}}"
+              }
+            ],
+            "url": "{{baseUrl}}/roles/{{fixtureRoleId}}"
+          }
+        },
+        {
+          "name": "T22 - Từ chối mã quyền không tồn tại",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const missing = [\"tokenAdmin\",\"fixtureRoleId\"].filter((key) => !pm.variables.get(key));",
+                  "if (missing.length) {",
+                  "  console.warn('Bỏ qua yêu cầu vì thiếu biến dữ liệu: ' + missing.join(', '));",
+                  "  pm.execution.skipRequest();",
+                  "}"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 400', () => {",
+                  "  pm.expect(pm.response.code).to.be.oneOf([400]);",
+                  "});",
+                  "if (pm.response.code === 400) {",
+                  "  pm.test(\"Mã lỗi PERMISSION_NOT_FOUND\", () => {",
+                  "    pm.expect(pm.response.json().error.code).to.eql('PERMISSION_NOT_FOUND');",
+                  "  });",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "noauth"
+            },
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{tokenAdmin}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/roles/{{fixtureRoleId}}/permissions",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"permissions\": [\n    \"users:fly\"\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "T23 - Phân quyền bỏ qua header vai trò tự đặt",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const missing = [\"tokenMember\"].filter((key) => !pm.variables.get(key));",
+                  "if (missing.length) {",
+                  "  console.warn('Bỏ qua yêu cầu vì thiếu biến dữ liệu: ' + missing.join(', '));",
+                  "  pm.execution.skipRequest();",
+                  "}"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 403', () => {",
+                  "  pm.expect(pm.response.code).to.be.oneOf([403]);",
+                  "});",
+                  "if (pm.response.code === 403) {",
+                  "  pm.test(\"Mã lỗi FORBIDDEN\", () => {",
+                  "    pm.expect(pm.response.json().error.code).to.eql('FORBIDDEN');",
+                  "  });",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "noauth"
+            },
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{tokenMember}}"
+              },
+              {
+                "key": "X-User-Role",
+                "value": "admin"
+              }
+            ],
+            "url": "{{baseUrl}}/users"
+          }
+        },
+        {
+          "name": "T24 - JSON sai cú pháp bị từ chối",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const missing = [\"tokenManager\"].filter((key) => !pm.variables.get(key));",
+                  "if (missing.length) {",
+                  "  console.warn('Bỏ qua yêu cầu vì thiếu biến dữ liệu: ' + missing.join(', '));",
+                  "  pm.execution.skipRequest();",
+                  "}"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 400', () => {",
+                  "  pm.expect(pm.response.code).to.be.oneOf([400]);",
+                  "});",
+                  "if (pm.response.code === 400) {",
+                  "  pm.test(\"Mã lỗi MALFORMED_JSON\", () => {",
+                  "    pm.expect(pm.response.json().error.code).to.eql('MALFORMED_JSON');",
+                  "  });",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "noauth"
+            },
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{tokenManager}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/users",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"email\":",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Dọn dữ liệu",
+      "item": [
+        {
+          "name": "D01 - Xóa tài khoản T06 nếu còn",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const missing = [\"tokenAdmin\",\"createdUserId\"].filter((key) => !pm.variables.get(key));",
+                  "if (missing.length) {",
+                  "  console.warn('Bỏ qua yêu cầu vì thiếu biến dữ liệu: ' + missing.join(', '));",
+                  "  pm.execution.skipRequest();",
+                  "}"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Mã HTTP cho phép: 204 hoặc 404', () => {",
+                  "  pm.expect(pm.response.code).to.be.oneOf([204,404]);",
+                  "});",
+                  "if (pm.response.code === 204) {",
+                  "  pm.test(\"Phản hồi 204 không có body\", () => {",
+                  "    pm.expect(pm.response.text()).to.eql('');",
+                  "  });",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "noauth"
+            },
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{tokenAdmin}}"
+              }
+            ],
+            "url": "{{baseUrl}}/users/{{createdUserId}}"
+          }
+        },
+        {
+          "name": "D02 - Xóa người dùng Nguyen đang hoạt động",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const missing = [\"tokenAdmin\",\"activeFixtureId\"].filter((key) => !pm.variables.get(key));",
+                  "if (missing.length) {",
+                  "  console.warn('Bỏ qua yêu cầu vì thiếu biến dữ liệu: ' + missing.join(', '));",
+                  "  pm.execution.skipRequest();",
+                  "}"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Mã HTTP cho phép: 204 hoặc 404', () => {",
+                  "  pm.expect(pm.response.code).to.be.oneOf([204,404]);",
+                  "});",
+                  "if (pm.response.code === 204) {",
+                  "  pm.test(\"Phản hồi 204 không có body\", () => {",
+                  "    pm.expect(pm.response.text()).to.eql('');",
+                  "  });",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "noauth"
+            },
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{tokenAdmin}}"
+              }
+            ],
+            "url": "{{baseUrl}}/users/{{activeFixtureId}}"
+          }
+        },
+        {
+          "name": "D03 - Xóa người dùng Nguyen đã khóa",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const missing = [\"tokenAdmin\",\"lockedFixtureId\"].filter((key) => !pm.variables.get(key));",
+                  "if (missing.length) {",
+                  "  console.warn('Bỏ qua yêu cầu vì thiếu biến dữ liệu: ' + missing.join(', '));",
+                  "  pm.execution.skipRequest();",
+                  "}"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Mã HTTP cho phép: 204 hoặc 404', () => {",
+                  "  pm.expect(pm.response.code).to.be.oneOf([204,404]);",
+                  "});",
+                  "if (pm.response.code === 204) {",
+                  "  pm.test(\"Phản hồi 204 không có body\", () => {",
+                  "    pm.expect(pm.response.text()).to.eql('');",
+                  "  });",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "noauth"
+            },
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{tokenAdmin}}"
+              }
+            ],
+            "url": "{{baseUrl}}/users/{{lockedFixtureId}}"
+          }
+        },
+        {
+          "name": "D04 - Xóa tài khoản quản lý tạm",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const missing = [\"tokenAdmin\",\"tempManagerId\"].filter((key) => !pm.variables.get(key));",
+                  "if (missing.length) {",
+                  "  console.warn('Bỏ qua yêu cầu vì thiếu biến dữ liệu: ' + missing.join(', '));",
+                  "  pm.execution.skipRequest();",
+                  "}"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Mã HTTP cho phép: 204 hoặc 404', () => {",
+                  "  pm.expect(pm.response.code).to.be.oneOf([204,404]);",
+                  "});",
+                  "if (pm.response.code === 204) {",
+                  "  pm.test(\"Phản hồi 204 không có body\", () => {",
+                  "    pm.expect(pm.response.text()).to.eql('');",
+                  "  });",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "noauth"
+            },
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{tokenAdmin}}"
+              }
+            ],
+            "url": "{{baseUrl}}/users/{{tempManagerId}}"
+          }
+        },
+        {
+          "name": "D05 - Xóa vai trò dùng riêng",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const missing = [\"tokenAdmin\",\"fixtureRoleId\"].filter((key) => !pm.variables.get(key));",
+                  "if (missing.length) {",
+                  "  console.warn('Bỏ qua yêu cầu vì thiếu biến dữ liệu: ' + missing.join(', '));",
+                  "  pm.execution.skipRequest();",
+                  "}"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Mã HTTP cho phép: 204 hoặc 404', () => {",
+                  "  pm.expect(pm.response.code).to.be.oneOf([204,404]);",
+                  "});",
+                  "if (pm.response.code === 204) {",
+                  "  pm.test(\"Phản hồi 204 không có body\", () => {",
+                  "    pm.expect(pm.response.text()).to.eql('');",
+                  "  });",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "noauth"
+            },
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{tokenAdmin}}"
+              }
+            ],
+            "url": "{{baseUrl}}/roles/{{fixtureRoleId}}"
+          }
+        }
+      ]
+    }
+  ]
+}

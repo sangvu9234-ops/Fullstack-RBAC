@@ -132,6 +132,23 @@ khoản đang giữ từng vai trò. Các nút thêm, sửa và xóa xuất hi�
 Hộp thoại nhóm quyền theo tài nguyên, giữ nguyên quyền hệ thống và khóa các
 quyền vượt quá quyền của người đang đăng nhập.
 
+## Kiểm thử API bằng Postman
+
+1. Chạy backend với một cơ sở dữ liệu thử trên MongoDB Atlas hoặc replica set.
+   Khởi tạo bốn tài khoản thử có vai trò `super-admin`, `user-manager`, `auditor`
+   và `member`. Dùng tài khoản riêng cho mỗi vai trò.
+2. Import [collection T01–T24](postman/Fullstack-RBAC.postman_collection.json)
+   và [môi trường mẫu](postman/Fullstack-RBAC.local.postman_environment.json).
+   Chọn môi trường vừa import. Đặt `baseUrl` nếu API không chạy ở địa chỉ mặc
+   định, nhập email và mật khẩu của bốn tài khoản trong Postman, rồi đặt
+   `allowTestWrites=true`. Giữ tệp môi trường trong Git ở trạng thái chưa điền mật khẩu.
+3. Chọn **Run collection** và chạy cả ba thư mục theo thứ tự. Bước chuẩn bị
+   đăng nhập, tạo dữ liệu có mã riêng cho từng lần chạy và lưu token trong
+   biến cục bộ. T15 chỉ thu hồi quyền của một tài khoản tạm do bộ kiểm thử tạo.
+4. Xem kết quả T01–T24 trong Runner. Bước cuối xóa mềm người dùng thử và xóa
+   vai trò thử. Nếu dừng giữa chừng, dữ liệu thử có thể còn lại trong cơ sở
+   dữ liệu. Dùng Console để xem cảnh báo khi thiếu cấu hình.
+
 ## Các mốc phát triển
 
 1. Khởi tạo kho mã và thống nhất môi trường Node.js 24.
