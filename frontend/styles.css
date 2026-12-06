@@ -221,3 +221,25 @@ small.muted { font-weight: 400; }
   button { min-width: 44px; min-height: 44px; }
   .pagination .actions { margin-left: 0; }
 }
+
+.role-description { margin-top: 0.2rem; font-size: 0.87rem; font-weight: 400; }
+.roles-table th, .roles-table td { overflow-wrap: anywhere; }
+.roles-table td:nth-child(3) { min-width: 13rem; }
+
+.form-field textarea {
+  display: block;
+  width: 100%;
+  min-height: 4.5rem;
+  margin-top: 0.2rem;
+  padding: 0.6rem 0.75rem;
+  border: 1px solid var(--border);
+  border-radius: 0.45rem;
+  color: inherit;
+  font: inherit;
+  resize: vertical;
+}
+
+.permission-groups { display: grid; gap: 0.65rem; margin-top: 0.65rem; }
+.permission-group { padding: 0.4rem 0.6rem; border: 1px solid var(--border); border-radius: 0.45rem; }
+.permission-group legend { padding: 0 0.3rem; font-weight: 650; }
+.permission-group .check-row { overflow-wrap: anywhere; }

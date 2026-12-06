@@ -1,4 +1,5 @@
 import { api, errorMessage } from '../api.js';
+import { Pagination, selectField } from './listControls.js';
 import { UserEditor } from './userEditor.js';
 import { UserRoleEditor } from './userRoleEditor.js';
 
@@ -148,31 +149,16 @@ export function UsersPage({ user, permissions, notify, refreshProfile }) {
       rows: list.data.data, meta: list.data.meta, user, permissions, canAssignRoles,
       canOpenRoles: roles.length > 0, mutating, onOpen: setDialog, onStatus: changeStatus,
     }),
-    list.data && h('div', { className: 'pagination' },
-      selectField('Dòng mỗi trang', limit, [5, 10, 20].map((size) => [size, String(size)]),
-        (value) => updateQuery({ limit: Number(value) })),
-      h('span', null, 'Tổng ', list.data.meta.totalItems, ' người dùng'),
-      h('div', { className: 'actions' },
-        h('button', { type: 'button', disabled: page <= 1, onClick: () => updateQuery({ page: page - 1 }) }, 'Trước'),
-        h('span', null, 'Trang ', page, '/', Math.max(1, list.data.meta.totalPages)),
-        h('button', {
-          type: 'button', disabled: page >= list.data.meta.totalPages, onClick: () => updateQuery({ page: page + 1 }),
-        }, 'Sau')
-      )
-    ),
+    list.data && h(Pagination, {
+      meta: list.data.meta, itemLabel: 'người dùng',
+      onLimit: (value) => updateQuery({ limit: value }),
+      onPage: (value) => updateQuery({ page: value }),
+    }),
     dialog?.type === 'create' && permissions.has('users:create') && h(UserEditor, dialogProps),
     dialog?.type === 'edit' && permissions.has('users:update') && h(UserEditor, { ...dialogProps, user: dialog.user }),
     dialog?.type === 'roles' && canAssignRoles && h(UserRoleEditor, {
       ...dialogProps, user: dialog.user, currentUserId: user.id, onChanged: changed,
     })
-  );
-}
-
-function selectField(label, value, options, onChange, disabled = false) {
-  return h('label', null, label,
-    h('select', { value, disabled, onChange: (event) => onChange(event.target.value) },
-      options.map(([key, name]) => h('option', { key, value: key }, name))
-    )
   );
 }
 

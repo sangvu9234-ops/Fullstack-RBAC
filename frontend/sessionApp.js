@@ -1,6 +1,7 @@
 import { api, errorMessage, getAccessToken, permissionDeniedEvent, requestAccessToken, sessionExpiredEvent, setAccessToken } from './api.js';
 import { Login } from './components/login.js';
 import { Profile } from './components/profile.js';
+import { RolesPage } from './components/rolesPage.js';
 import { UsersPage } from './components/usersPage.js';
 
 const { createElement: h, Fragment, useEffect, useRef, useState } = window.React;
@@ -12,7 +13,7 @@ export function mountApp(root) {
 function App() {
   const [screen, setScreen] = useState(() => ({ kind: getAccessToken() ? 'loading' : 'sign-in' }));
 
-  const [activeTab, setActiveTab] = useState('users');
+  const [activeTab, setActiveTab] = useState(null);
   const [toast, setToast] = useState(null);
   const toastTimer = useRef(null);
   const refreshSequence = useRef(0);
@@ -74,7 +75,7 @@ function App() {
 
   async function login(email, password) {
     setAccessToken(await requestAccessToken(email, password));
-    setActiveTab('users');
+    setActiveTab(null);
     await loadProfile();
   }
 
@@ -106,7 +107,17 @@ function App() {
 
   const permissions = new Set(screen.user.permissions);
   const canReadUsers = permissions.has('users:read');
-  const tab = activeTab === 'users' && canReadUsers ? 'users' : 'profile';
+  const canReadRoles = permissions.has('roles:read');
+  const available = [
+    ...(canReadUsers ? ['users'] : []),
+    ...(canReadRoles ? ['roles'] : []),
+    'profile',
+  ];
+  const tab = available.includes(activeTab) ? activeTab : available[0];
+  const pageProps = { user: screen.user, permissions, notify, refreshProfile };
+  const page = tab === 'users' ? h(UsersPage, pageProps)
+    : tab === 'roles' ? h(RolesPage, pageProps)
+      : h(Profile, { user: screen.user });
 
   return h(Fragment, null,
     h('header', { className: 'topbar' },
@@ -122,12 +133,12 @@ function App() {
       h('nav', { className: 'tabs', 'aria-label': 'Quản lý tài khoản' },
         canReadUsers && h('button', { type: 'button', 'aria-pressed': tab === 'users', onClick: () => setActiveTab('users') },
           'Người dùng'),
+        canReadRoles && h('button', { type: 'button', 'aria-pressed': tab === 'roles', onClick: () => setActiveTab('roles') },
+          'Vai trò'),
         h('button', { type: 'button', 'aria-pressed': tab === 'profile', onClick: () => setActiveTab('profile') },
           'Hồ sơ của tôi')
       ),
-      tab === 'users'
-        ? h(UsersPage, { user: screen.user, permissions, notify, refreshProfile })
-        : h(Profile, { user: screen.user })
+      page
     ),
     toast && h('div', { className: 'toast notice ' + toast.kind, role: toast.kind === 'error' ? 'alert' : 'status' },
       h('span', null, toast.message),

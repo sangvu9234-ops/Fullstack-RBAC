@@ -125,6 +125,13 @@ lọc, sắp xếp và phân trang. Các nút thêm, sửa, khóa, xóa và gán
 hiển thị theo quyền từ `/me`. Khi lưu nhiều thay đổi vai trò, giao diện giữ
 các thay đổi đã thành công và hiển thị lỗi theo từng vai trò.
 
+## Giao diện quản lý vai trò
+
+Tài khoản có `roles:read` thấy tab Vai trò. Trang hiển thị bộ quyền và số tài
+khoản đang giữ từng vai trò. Các nút thêm, sửa và xóa xuất hiện theo quyền.
+Hộp thoại nhóm quyền theo tài nguyên, giữ nguyên quyền hệ thống và khóa các
+quyền vượt quá quyền của người đang đăng nhập.
+
 ## Các mốc phát triển
 
 1. Khởi tạo kho mã và thống nhất môi trường Node.js 24.
