@@ -44,6 +44,13 @@ mặc định chỉ gồm danh mục quyền và vai trò.
 4. Gửi `POST /api/v1/auth/tokens` với JSON gồm `grantType` bằng `password`, `email`
    và `password`. Phản hồi thành công có `tokenType`, `accessToken` và `expiresIn`.
 
+## Giao diện đăng nhập
+
+Sau khi cấu hình và chạy backend, mở `http://localhost:3001` và đăng nhập bằng
+tài khoản đã khởi tạo. Giao diện gọi API trên cùng địa chỉ và lưu token trong
+`sessionStorage` của tab. Nếu phục vụ frontend trên một origin riêng, sửa thẻ meta
+`rbac-api-base` trong `frontend/index.html` và thêm origin đó vào `CORS_ORIGINS`.
+
 ## Xem hồ sơ đăng nhập
 
 Gọi `GET /api/v1/me` với header `Authorization: Bearer <accessToken>`.

@@ -1,3 +1,4 @@
+import { fileURLToPath } from 'node:url';
 import cors from 'cors';
 import express from 'express';
 import { authenticate } from './middleware/auth.js';
@@ -8,6 +9,8 @@ import { createUsersRouter } from './routes/users.js';
 import { sendError } from './utils/http.js';
 import { RoleTransactionUnavailable } from './utils/roleMembership.js';
 import { userView } from './utils/userView.js';
+
+const frontendPath = fileURLToPath(new URL('../frontend/', import.meta.url));
 
 export function createApp({ corsOrigins, isDatabaseReady, jwtSecret, accessTokenTtl }) {
   const app = express();
@@ -33,6 +36,8 @@ export function createApp({ corsOrigins, isDatabaseReady, jwtSecret, accessToken
       permissions: [...request.permissions].sort(),
     });
   });
+
+  app.use(express.static(frontendPath));
 
   app.use((_request, response) => sendError(response, 404, 'ENDPOINT_NOT_FOUND', 'Endpoint không tồn tại.'));
   app.use((error, _request, response, next) => {
