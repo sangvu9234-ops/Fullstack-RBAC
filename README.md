@@ -9,8 +9,7 @@ và kiểm tra quyền của từng thao tác dựa trên các vai trò trong c�
 ## Chạy và triển khai
 
 Xem [hướng dẫn chạy với Docker Compose và triển khai Render/Atlas](docs/TRIEN-KHAI.md).
-Cấu hình mặc định phục vụ frontend và API chung địa chỉ. Hướng dẫn cũng có cách
-tách frontend để minh họa preflight CORS.
+Cấu hình mặc định phục vụ frontend và API chung địa chỉ. Hướng dẫn cũng có cách đưa frontend lên Netlify để minh họa preflight CORS.
 
 ## Chạy backend
 

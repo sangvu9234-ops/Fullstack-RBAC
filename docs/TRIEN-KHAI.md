@@ -51,18 +51,25 @@ Blueprint chọn gói Free. Dịch vụ có thể ngủ khi không có truy cậ
 đầu tiên sau thời gian nhàn rỗi có thể lâu hơn. Cấu hình trên phục vụ frontend và
 API cùng origin nên các lời gọi API thông thường không tạo preflight CORS.
 
-## Tách frontend khi cần minh họa preflight CORS
+## Dùng Netlify cho frontend
 
-1. Trên Render, tạo thêm **Static Site** từ cùng repo, để root directory ở thư
-   mục gốc. Đặt build command `node scripts/build-frontend.mjs` và publish
-   directory `dist/frontend`.
-2. Ở Static Site, đặt `BACKEND_BASE_URL` thành URL HTTPS của backend, kết thúc
-   bằng `/api/v1`. Biến này là địa chỉ công khai.
-3. Trên Web Service, đặt `CORS_ORIGINS` bằng origin HTTPS của Static Site, không
-   kèm đường dẫn hay dấu gạch chéo cuối. Nếu dùng nhiều origin, phân cách chúng
-   bằng dấu phẩy. Triển khai lại dịch vụ sau khi thay đổi.
-4. Mở giao diện từ Static Site. Ở cấu hình này, trình duyệt gửi preflight cho
-   các lời gọi chéo origin cần kiểm tra, chẳng hạn PATCH có Bearer token.
+1. Trong Netlify, tạo site cho Fullstack RBAC và import nhánh `main` từ GitHub.
+   Để **Base directory** ở thư mục gốc. Netlify đọc `netlify.toml` để chạy
+   `node scripts/build-frontend.mjs` và công bố thư mục `dist/frontend`.
+2. Trong biến môi trường của site Netlify, đặt `BACKEND_BASE_URL` thành URL HTTPS
+   của backend, kết thúc bằng `/api/v1` (ví dụ `https://ten-api.onrender.com/api/v1`).
+   Đây là địa chỉ công khai. `MONGODB_URI` và `JWT_SECRET` chỉ đặt ở backend.
+3. Trên dịch vụ backend, đặt `CORS_ORIGINS` bằng origin HTTPS của site Netlify
+   hoặc domain riêng của frontend. Chỉ ghi giao thức và tên miền, không thêm
+   đường dẫn hay dấu gạch chéo cuối. Nếu phục vụ nhiều origin, phân cách bằng
+   dấu phẩy.
+4. Triển khai lại backend sau khi đổi CORS và triển khai site Netlify sau khi
+   đặt `BACKEND_BASE_URL`. Mở URL Netlify để vào giao diện. Với kiến trúc này,
+   trình duyệt gửi preflight cho các lời gọi chéo origin cần kiểm tra, chẳng hạn
+   PATCH có Bearer token.
+
+Nếu dùng nền tảng static khác, áp dụng cùng build command, biến môi trường
+và thư mục xuất bản như trên.
 
 Tài liệu tham chiếu: [Render Blueprint](https://render.com/docs/blueprint-spec),
 [IP outbound của Render](https://render.com/docs/outbound-ip-addresses),
