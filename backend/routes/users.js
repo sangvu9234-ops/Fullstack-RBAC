@@ -5,6 +5,8 @@ import { requirePermission } from '../middleware/auth.js';
 import { Role } from '../models/Role.js';
 import { User } from '../models/User.js';
 import { sendError } from '../utils/http.js';
+import { parseUserPatch } from '../utils/userPatch.js';
+import { updateVisibleUser } from '../utils/userStatus.js';
 import { parseNewUser } from '../utils/newUser.js';
 import { userView } from '../utils/userView.js';
 import { parseUserListQuery } from '../utils/userListQuery.js';
@@ -45,6 +47,8 @@ export function createUsersRouter(authenticate) {
   });
 
   router.post('/', authenticate, requirePermission('users:create'), createUser);
+  router.patch('/:userId', authenticate, requirePermission('users:update'), patchUser);
+  router.delete('/:userId', authenticate, requirePermission('users:delete'), deleteUser);
 
   return router;
 }
@@ -85,6 +89,53 @@ async function createUser(request, response) {
   }
 
   return response.location('/api/v1/users/' + user.id).status(201).json(userView({ ...user.toObject(), roles }));
+}
+
+async function patchUser(request, response) {
+  const { userId } = request.params;
+  if (!mongoose.isObjectIdOrHexString(userId)) return userNotFound(response);
+
+  const { details, changes } = await parseUserPatch(request.body);
+  if (details.length) {
+    return sendError(response, 400, 'VALIDATION_ERROR', 'Dữ liệu đầu vào không hợp lệ.', details);
+  }
+  if (changes.status === 'locked' && request.user._id.equals(userId)) {
+    return sendError(response, 403, 'SELF_ACTION_FORBIDDEN', 'Không thể tự khóa tài khoản.');
+  }
+
+  let result;
+  try {
+    result = await updateVisibleUser(userId, changes);
+  } catch (error) {
+    if (error.code === 11000 && error.keyPattern?.email) return emailAlreadyExists(response);
+    throw error;
+  }
+
+  if (!result.user) return updateFailure(response, result);
+  await result.user.populate(roleSummary);
+  return response.json(userView(result.user));
+}
+
+async function deleteUser(request, response) {
+  const { userId } = request.params;
+  if (!mongoose.isObjectIdOrHexString(userId)) return userNotFound(response);
+  if (request.user._id.equals(userId)) {
+    return sendError(response, 403, 'SELF_ACTION_FORBIDDEN', 'Không thể tự xóa tài khoản.');
+  }
+
+  const result = await updateVisibleUser(userId, { status: 'deleted' });
+  if (!result.user) return updateFailure(response, result);
+  return response.status(204).end();
+}
+
+function updateFailure(response, result) {
+  if (result.lastAdmin) {
+    return sendError(response, 409, 'LAST_SUPER_ADMIN', 'Phải còn ít nhất một super-admin đang hoạt động.');
+  }
+  if (result.protectionUnavailable) {
+    return sendError(response, 503, 'SERVICE_UNAVAILABLE', 'Chưa thể bảo vệ super-admin khi cập nhật.');
+  }
+  return userNotFound(response);
 }
 
 function emailAlreadyExists(response) {

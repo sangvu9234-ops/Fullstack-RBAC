@@ -70,6 +70,18 @@ Khi không chọn vai trò, tài khoản nhận vai trò `member`. Nếu chọn 
 người tạo cần quyền `roles:assign` và phải có đủ quyền của vai trò được chọn.
 Tạo thành công trả mã `201` và header `Location` trỏ tới API chi tiết.
 
+## Cập nhật và xóa mềm người dùng
+
+- `PATCH /api/v1/users/:userId` yêu cầu quyền `users:update` và chỉ nhận
+  `fullName`, `phone`, `email`, `status`. Dùng `status: "locked"` để khóa,
+  `status: "active"` để mở khóa và `phone: null` để bỏ số điện thoại.
+- `DELETE /api/v1/users/:userId` yêu cầu quyền `users:delete`, trả `204`
+  và giữ bản ghi với trạng thái `deleted`.
+- API từ chối tự khóa, tự xóa và thao tác làm mất super-admin hoạt động cuối cùng.
+  Dùng MongoDB Atlas hoặc replica set để khóa hay xóa một super-admin đang hoạt động
+  khi hệ thống còn quản trị viên khác. MongoDB standalone không hỗ trợ giao dịch
+  cần thiết cho trường hợp này.
+
 ## Các mốc phát triển
 
 1. Khởi tạo kho mã và thống nhất môi trường Node.js 24.

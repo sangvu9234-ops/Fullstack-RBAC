@@ -1,5 +1,5 @@
 import mongoose from 'mongoose';
-import { User } from '../models/User.js';
+import { validateUserProfile } from './userProfile.js';
 import { isStrongPassword } from './password.js';
 
 const allowedFields = new Set(['email', 'fullName', 'phone', 'password', 'roleIds']);
@@ -20,12 +20,10 @@ export async function parseNewUser(body) {
 
   const { email, fullName, phone, password, roleIds = [] } = body;
   const profile = {};
-  const profileFields = [];
 
   for (const [field, value] of Object.entries({ email, fullName, phone })) {
     if ((value == null && field === 'phone') || typeof value === 'string') {
       profile[field] = value;
-      profileFields.push(field);
     } else if (value == null) {
       invalid(field, 'REQUIRED', 'Trường này là bắt buộc.');
     } else {
@@ -33,17 +31,7 @@ export async function parseNewUser(body) {
     }
   }
 
-  const user = new User(profile);
-  try {
-    await user.validate(profileFields);
-  } catch (error) {
-    if (!(error instanceof mongoose.Error.ValidationError)) throw error;
-    for (const [field, failure] of Object.entries(error.errors)) {
-      const required = failure.kind === 'required';
-      invalid(field, required ? 'REQUIRED' : 'INVALID_VALUE',
-        required ? 'Trường này là bắt buộc.' : 'Giá trị không đúng định dạng hoặc độ dài.');
-    }
-  }
+  const user = await validateUserProfile(profile, details);
 
   if (password == null || password === '') {
     invalid('password', 'REQUIRED', 'Mật khẩu là bắt buộc.');
