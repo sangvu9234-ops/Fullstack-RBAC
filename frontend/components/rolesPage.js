@@ -143,10 +143,11 @@ function RoleTable({ rows, canUpdate, canDelete, deleting, onEdit, onDelete }) {
           h('td', null, h('code', null, role.code)),
           h('th', { scope: 'row' }, role.name,
             role.description && h('p', { className: 'muted role-description' }, role.description)),
-          h('td', null, role.permissions.length > 0
-            ? h('ul', { className: 'badges' }, role.permissions.map((code) =>
+          h('td', null,
+            h('span', { className: 'muted permission-count' }, role.permissions.length, ' quyền'),
+            role.permissions.length > 0 && h('ul', { className: 'badges' }, role.permissions.map((code) =>
               h('li', { key: code, className: 'badge' }, h('code', null, code))))
-            : '—'),
+          ),
           h('td', null, role.userCount),
           h('td', null, h('span', { className: 'badge' }, role.isSystem ? 'Hệ thống' : 'Tùy chỉnh')),
           hasActions && h('td', null, h('div', { className: 'actions row-actions' },

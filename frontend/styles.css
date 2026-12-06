@@ -99,7 +99,17 @@ button.primary:hover { background: #00584f; }
 }
 
 .account-actions { align-items: center; justify-content: flex-end; min-width: 0; }
-.account-name { overflow-wrap: anywhere; }
+.account-details { display: grid; justify-items: end; min-width: 0; overflow-wrap: anywhere; }
+.account-details .badges { justify-content: end; margin-top: 0.25rem; }
+.account-name { font-weight: 650; }
+.account-email { font-size: 0.85rem; }
+
+@media (max-width: 480px) {
+  .topbar-content { flex-wrap: wrap; }
+  .account-actions { width: 100%; justify-content: space-between; }
+  .account-details { justify-items: start; }
+  .account-details .badges { justify-content: flex-start; }
+}
 
 .workspace { max-width: 72rem; margin: auto; padding: 1.5rem 1rem; }
 .profile-card { max-width: 54rem; }
@@ -225,6 +235,7 @@ small.muted { font-weight: 400; }
 .role-description { margin-top: 0.2rem; font-size: 0.87rem; font-weight: 400; }
 .roles-table th, .roles-table td { overflow-wrap: anywhere; }
 .roles-table td:nth-child(3) { min-width: 13rem; }
+.permission-count { display: block; margin-bottom: 0.25rem; font-size: 0.87rem; }
 
 .form-field textarea {
   display: block;

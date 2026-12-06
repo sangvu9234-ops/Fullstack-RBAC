@@ -1,7 +1,7 @@
 import { once } from 'node:events';
 import mongoose from 'mongoose';
 import { createApp } from './app.js';
-import { readConfig } from './config.js';
+import { ConfigurationError, readConfig } from './config.js';
 import { Role } from './models/Role.js';
 import { User } from './models/User.js';
 
@@ -34,7 +34,8 @@ try {
   process.on('SIGINT', shutdown);
   process.on('SIGTERM', shutdown);
 } catch (error) {
-  console.error('Không thể khởi động backend:', error.code ?? error.name);
+  const reason = error instanceof ConfigurationError ? error.message : error.code ?? error.name;
+  console.error('Không thể khởi động backend:', reason);
   process.exitCode = 1;
   await disconnectDatabase();
 }

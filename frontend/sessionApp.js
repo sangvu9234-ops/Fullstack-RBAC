@@ -124,7 +124,13 @@ function App() {
       h('div', { className: 'topbar-content' },
         h('span', { className: 'brand' }, 'Fullstack RBAC'),
         h('div', { className: 'actions account-actions' },
-          h('span', { className: 'account-name' }, screen.user.fullName),
+          h('div', { className: 'account-details' },
+            h('span', { className: 'account-name' }, screen.user.fullName),
+            h('span', { className: 'muted account-email' }, screen.user.email),
+            screen.user.roles.length > 0 && h('ul', { className: 'badges', 'aria-label': 'Vai trò của tôi' },
+              screen.user.roles.map((role) => h('li', { key: role.id, className: 'badge' }, role.name))
+            )
+          ),
           h('button', { type: 'button', onClick: logout }, 'Đăng xuất')
         )
       )

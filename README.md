@@ -6,6 +6,12 @@ Hệ thống sẽ gồm frontend React, REST API trên Node.js/Express và Mongo
 Người dùng có thể có nhiều vai trò. Backend xác thực người dùng bằng JWT
 và kiểm tra quyền của từng thao tác dựa trên các vai trò trong cơ sở dữ liệu.
 
+## Chạy và triển khai
+
+Xem [hướng dẫn chạy với Docker Compose và triển khai Render/Atlas](docs/TRIEN-KHAI.md).
+Cấu hình mặc định phục vụ frontend và API chung địa chỉ. Hướng dẫn cũng có cách
+tách frontend để minh họa preflight CORS.
+
 ## Chạy backend
 
 Cài Node.js 24 và chạy từ thư mục gốc:
