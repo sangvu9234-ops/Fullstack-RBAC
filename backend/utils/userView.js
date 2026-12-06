@@ -5,13 +5,13 @@ export function userView(user) {
     fullName: user.fullName,
     phone: user.phone ?? null,
     status: user.status,
-    roles: user.roles.map((role) => ({
-      id: String(role._id),
-      code: role.code,
-      name: role.name,
-    })),
+    roles: user.roles.map(roleSummaryView),
     lastLoginAt: user.lastLoginAt ?? null,
     createdAt: user.createdAt,
     updatedAt: user.updatedAt,
   };
+}
+
+export function roleSummaryView(role) {
+  return { id: String(role._id), code: role.code, name: role.name };
 }

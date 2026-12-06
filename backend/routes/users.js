@@ -6,9 +6,9 @@ import { Role } from '../models/Role.js';
 import { User } from '../models/User.js';
 import { sendError } from '../utils/http.js';
 import { parseUserPatch } from '../utils/userPatch.js';
-import { updateVisibleUser } from '../utils/userStatus.js';
+import { updateVisibleUser, updateVisibleUserRole } from '../utils/userStatus.js';
 import { parseNewUser } from '../utils/newUser.js';
-import { userView } from '../utils/userView.js';
+import { roleSummaryView, userView } from '../utils/userView.js';
 import { parseUserListQuery } from '../utils/userListQuery.js';
 
 const roleSummary = { path: 'roles', select: 'code name' };
@@ -16,6 +16,7 @@ const roleSummary = { path: 'roles', select: 'code name' };
 export function createUsersRouter(authenticate) {
   const router = Router();
   const canReadUsers = requirePermission('users:read');
+  const canAssignRoles = requirePermission('roles:assign');
 
   router.get('/', authenticate, canReadUsers, async (request, response) => {
     const { details, filter, sort, page, limit, offset } = parseUserListQuery(request.query);
@@ -46,11 +47,55 @@ export function createUsersRouter(authenticate) {
     return response.json(userView(user));
   });
 
+  router.get('/:userId/roles', authenticate, canReadUsers, listUserRoles);
+  router.put('/:userId/roles/:roleId', authenticate, canAssignRoles, changeUserRole);
+  router.delete('/:userId/roles/:roleId', authenticate, canAssignRoles, changeUserRole);
+
   router.post('/', authenticate, requirePermission('users:create'), createUser);
   router.patch('/:userId', authenticate, requirePermission('users:update'), patchUser);
   router.delete('/:userId', authenticate, requirePermission('users:delete'), deleteUser);
 
   return router;
+}
+
+async function listUserRoles(request, response) {
+  const { userId } = request.params;
+  if (!mongoose.isObjectIdOrHexString(userId)) return userNotFound(response);
+
+  const user = await User.findOne({ _id: userId, status: { $ne: 'deleted' } })
+    .select('roles').populate(roleSummary).lean();
+  if (!user) return userNotFound(response);
+
+  const data = user.roles.map(roleSummaryView);
+  return response.json({ data, meta: { totalItems: data.length } });
+}
+
+async function changeUserRole(request, response) {
+  const { userId, roleId } = request.params;
+  if (!mongoose.isObjectIdOrHexString(userId)) return userNotFound(response);
+  if (!mongoose.isObjectIdOrHexString(roleId)) return roleNotFound(response);
+  if (!(await User.exists({ _id: userId, status: { $ne: 'deleted' } }))) {
+    return userNotFound(response);
+  }
+
+  const remove = request.method === 'DELETE';
+  if (remove && request.user._id.equals(userId)) {
+    return sendError(response, 403, 'SELF_ACTION_FORBIDDEN', 'Không thể tự gỡ vai trò của mình.');
+  }
+
+  const role = await Role.findById(roleId).select('code permissions').lean();
+  if (!role) return roleNotFound(response);
+  if (role.permissions.some((permission) => !request.permissions.has(permission))) {
+    return sendError(response, 403, 'PRIVILEGE_ESCALATION', 'Không thể thay đổi vai trò vượt quá quyền hiện tại.');
+  }
+
+  const result = await updateVisibleUserRole(userId, role, remove);
+  if (!result.user) return updateFailure(response, result);
+  return response.status(204).end();
+}
+
+function roleNotFound(response) {
+  return sendError(response, 404, 'ROLE_NOT_FOUND', 'Không tìm thấy vai trò.');
 }
 
 async function createUser(request, response) {

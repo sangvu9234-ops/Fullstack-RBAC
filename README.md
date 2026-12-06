@@ -82,6 +82,15 @@ Tạo thành công trả mã `201` và header `Location` trỏ tới API chi ti�
   khi hệ thống còn quản trị viên khác. MongoDB standalone không hỗ trợ giao dịch
   cần thiết cho trường hợp này.
 
+## Vai trò của người dùng
+
+- `GET /api/v1/users/:userId/roles` yêu cầu `users:read` và trả danh sách vai trò.
+- `PUT /api/v1/users/:userId/roles/:roleId` gán vai trò. `DELETE` trên cùng đường dẫn
+  gỡ vai trò. Cả hai yêu cầu `roles:assign`, trả `204` và có thể gọi lặp lại.
+- API chặn tự gỡ vai trò và chặn gán hoặc gỡ vai trò chứa quyền mà người gọi
+  không có. Khi gỡ `super-admin` khỏi người dùng đang hoạt động, hệ thống
+  dùng cùng cơ chế giao dịch với thao tác khóa và xóa mềm.
+
 ## Các mốc phát triển
 
 1. Khởi tạo kho mã và thống nhất môi trường Node.js 24.
